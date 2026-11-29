@@ -987,7 +987,12 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
       syncMotions();
       if(homeClockVisible()&&previousAvatarKey!==avatarKey())fire(render());
       emit();saveSoon();armPoll();
-    }catch(e){if(!signal.aborted){replyPoll.clear();state.connected=false;error(e);armPoll(Math.max(30000,state.settings.pollSeconds*2000));throw e;}}
+    }catch(e){
+      if(signal.aborted)return;
+      state.connected=false;error(e);
+      armPoll(replyPoll.afterReadError(e,Math.max(30000,state.settings.pollSeconds*2000)));
+      throw e;
+    }
   }
   function clearAnsweredNotice(messages:Message[]) {
     if (!deliveryNotice) return;

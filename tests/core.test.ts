@@ -78,6 +78,23 @@ test('reply polling follows only sent requests, keeps partial replies fast, and 
   assert.equal(poll.delay(15000,270000),15000,'streaming cannot extend the two-minute limit');
 });
 
+test('only pending replies retry transient reads within their original deadline',()=>{
+  const poll=new ReplyPoll(), timeout=new DOMException('Timed out','TimeoutError');
+  const fallback=30000;
+  assert.equal(poll.afterReadError(timeout,fallback,0),fallback);
+  poll.sent('one',0);
+  assert.equal(poll.afterReadError(timeout,fallback,1000),2000);
+  assert.equal(poll.afterReadError(new Error('HTTP 502'),fallback,3000),4000);
+  poll.observe([],7000);
+  assert.equal(poll.afterReadError(new TypeError('Failed to fetch'),fallback,8000),2000);
+  assert.equal(poll.afterReadError(timeout,fallback,120000),fallback);
+  for(const status of [401,403,429]){
+    poll.sent('two',0);
+    assert.equal(poll.afterReadError(new Error('HTTP '+status),fallback,1000),fallback);
+    assert.equal(poll.delay(15000,2000),15000);
+  }
+});
+
 test('phone language selection preserves explicit settings and keeps locale tags out of speech hints',()=>{
   assert.equal(resolveLocale('system',['pt-BR','zh-HK','en']),'zh-Hant');
   assert.equal(resolveLocale('system',['zh-Hans-TW']),'zh-Hans');

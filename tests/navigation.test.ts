@@ -1151,7 +1151,7 @@ test('successful Gadget sends poll quickly in native background and system exit 
   t.mock.timers.tick(130000);await settle();assert.equal(app.requests.length,beforeBackground+1,'system exit stops receives');
 });
 
-test('failed sends and failed receives do not leave rapid polling active', async t => {
+test('failed sends keep their cadence and repeated receive errors back off without resending', async t => {
   const app=await appFixture(t,fixture(),true);
   await app.controller.saveSettings({...app.controller.state.settings,pollSeconds:15});
   app.setSend(async()=>new Response('{}',{status:503}));
@@ -1162,8 +1162,26 @@ test('failed sends and failed receives do not leave rapid polling active', async
   await app.controller.sendText('successful synthetic send');
   app.setRead(async()=>new Response('{}',{status:503}));
   t.mock.timers.tick(1000);await settle();assert.equal(app.requests.length,baseline+1);
-  t.mock.timers.tick(29999);await settle();assert.equal(app.requests.length,baseline+1,'receive failures use the existing backoff');
-  t.mock.timers.tick(1);await settle();assert.equal(app.requests.length,baseline+2);
+  for(const delay of [2000,4000,8000,30000]){
+    const reads=app.requests.length;
+    t.mock.timers.tick(delay-1);await settle();assert.equal(app.requests.length,reads);
+    t.mock.timers.tick(1);await settle();assert.equal(app.requests.length,reads+1);
+  }
+  assert.equal(app.sent.length,2,'only the two explicit send attempts reached the relay');
+});
+
+test('a dropped read during a chat recovers the matching reply after two seconds', async t => {
+  const snapshot=fixture(),app=await appFixture(t,snapshot,true);
+  await app.controller.sendText('recover this answer');
+  app.setRead(async()=>{throw new TypeError('Failed to fetch');});
+  t.mock.timers.tick(1000);await settle();
+  assert.equal(app.controller.state.connected,false);
+  snapshot.messages.push({id:'recovered',from:'Muse',type:'text',text:'回復後の回答',reply_to:app.sent[0]!.id,ts:11});
+  app.setRead(async()=>response(snapshot));
+  t.mock.timers.tick(2000);await settle();
+  assert.equal(app.controller.state.connected,true);
+  assert.match(app.text(),/回復後の回答/);
+  assert.equal(app.sent.length,1);
 });
 
 test('contextual selection and dismissal preserve navigation and in-flight requests', async t => {
