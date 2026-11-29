@@ -1,4 +1,5 @@
 import { t, getLocale, setLocale, prepareLocale, translatePage, docHref, localizeDocText } from './i18n.js';
+import { spaceSamples, samplePreview } from './space-samples.js';
 import { languages, languageFromUrl, languageHref } from './language.js';
 
 // Static guide state only. Connection details and feedback drafts are never stored.
@@ -9,7 +10,7 @@ const relayTag = 'v0.4.1';
 const relaySource = repo + '/tree/' + relayTag;
 const upgradeSource = repo + '/blob/' + relayTag;
 const sdk = 'https://github.com/facebookincubator/muse-gadget-sdk';
-const state = { route: 'gist', voice: 'muse', images: false, step: 0, topic: 'connection', preset: 'schedule' };
+const state = { route: 'gist', voice: 'muse', images: false, step: 0, topic: 'connection', preset: 'dashboard' };
 const el = (tag, text, className) => {
   const element = document.createElement(tag);
   if (text !== undefined) element.textContent = text;
@@ -263,14 +264,29 @@ function imagesPrompt() {
     : state.route === 'custom' ? 'GET /v1/snapshot → messages[].image, spaces[].items[].image'
     : t("Use the Muse writer key for POST /v1/messages {id:\"muse_export_<unique-id>\",type:\"image\",image:{mime,data_base64,name},text?,reply_to?}. SDK display.draw_* targets the Gadget device, not G2. capabilities.images controls image input to Muse, not incoming Muse images. Enable phone-image input only when the connected relay reports support and the route has been verified.")]);
 }
+const sampleText = (_ja, en) => t(en);
+function currentSample() { return spaceSamples(sampleText).find(sample => sample.id === state.preset); }
+function renderSamples() {
+  const samples = spaceSamples(sampleText);
+  for (const selector of ['#space-preset', '#gallery-preset']) {
+    const select = $(selector);
+    select.replaceChildren(...samples.map(sample => new Option(sample.title, sample.id, false, sample.id === state.preset)));
+  }
+  const sample = currentSample();
+  $('#space-gallery').hidden = false;
+  $('#sample-purpose').textContent = sample.purpose;
+  $('#sample-preview').replaceChildren(samplePreview(sample, sampleText));
+}
 function spacePrompt() {
-  const examples = {
-    schedule: [t("Today's schedule"), t("Show today's events in time order, briefly. Keep reading passive; run a summary only when its button is pressed."), 'list', [{type:'button',label:t("Summarize")}]],
-    focus: [t("Focus timer"), t("Choose a focus duration from 5 to 60 minutes and start it with a button. Show its status and expected end time. A passive refresh must not start a timer."), 'cards', [{type:'slider',min:5,max:60,step:5,value:25,unit:t("min")},{type:'button',label:t("Start"),confirm:t("Start the focus timer?")}]],
-    notes: [t("Voice notes"), t("Add a voice note to the selected item and show the transcript and a short summary. Opening an item must not start recording."), 'list', [{type:'microphone'}]],
-  };
-  const [name, purpose, layout, controls] = examples[state.preset];
-  return t("Create a Muse Space named \"{0}\", or reuse an existing Space for the same purpose. Purpose: {1}\nLayout: layout:\"{2}\". Controls: {3}. Keep titles and content brief and in English. Implement the actual processing in Muse; a template alone is not a finished feature.\nExport {id,title,layout,items:[{id,title,text,control?}]}. Use stable IDs and preserve other Spaces. Maximum 20 Spaces and 50 items per Space. Do not embed HTML, JavaScript, or Muse pages.\n{4}\nReceive kind:\"space\",space_id,space_action:{item_id,type,value?} through the existing transport. Process each request ID once. A request without space_action only refreshes exports; it must not trigger buttons or timers. After processing, publish current values and content, and set reply_to to the original request ID. Acceptance is not completion.\nOn G2, swipe selects items or adjusts values; tap opens, runs, or confirms; double-tap goes back or cancels. Select a microphone item and tap to start, tap to send, or double-tap to cancel. Do not require a keyboard, external page, or long press.\n{5}\nAfter export succeeds, guide me through Spaces → Add → Add an exported space → Refresh to receive → Add.", [name, purpose, layout, JSON.stringify(controls), state.route === 'gist' ? t("Use the existing Gist writer to update muse-relay-spaces.json as {spaces:[...]}. Preserve all other Spaces when writing the full list.") : state.route === 'custom' ? 'GET /v1/snapshot → spaces[]' : t("Use the existing HTTPS relay's MUSE_TOKEN. Read GET /v1/spaces, then save only the target Space with PUT /v1/spaces/<id>. The URL and body id must match. Do not replace the full list just to add one Space."), state.preset === 'notes' ? voicePrompt() : t("Do not change the existing voice or relay settings.")]);
+  const sample = currentSample();
+  const instructions = [
+    sample.purpose,
+    t('Adapt this sample to my data. Keep reading passive. Run an action only when selected, once per request ID.'),
+    JSON.stringify(sample.space),
+    state.route === 'gist' ? t("Use the existing Gist writer to update muse-relay-spaces.json as {spaces:[...]}. Preserve all other Spaces when writing the full list.") : state.route === 'custom' ? 'GET /v1/snapshot → spaces[]' : t("Use the existing HTTPS relay's MUSE_TOKEN. Read GET /v1/spaces, then save only the target Space with PUT /v1/spaces/<id>. The URL and body id must match. Do not replace the full list just to add one Space."),
+  ];
+  if (sample.id === 'map') instructions.push(imagesPrompt());
+  return instructions.join('\n\n');
 }
 function avatarPrompt() {
   return t("Find the avatar currently configured in Muse by checking the existing profile, persona, and files. If none is found, say so. Do not generate, choose, or substitute another image.\nRead the original image bytes. Export avatar:{mime,data_base64,name} as PNG/JPEG/WebP, at most 250000 decoded bytes. A URL or file path alone is insufficient.\n{0}\nAfter success, guide me to enable Settings → Voice & images → Enable images and select Save settings. The received avatar appears on the G2 home screen. Distinguish finding the image, exporting it, and displaying it on G2; report only the steps actually verified.", [state.route === 'gist' ? t("Use the existing Gist writer to save muse-relay-profile.json as {profile:{name,avatar:{mime,data_base64,name},updated_at}}. Preserve other files.") : state.route === 'custom' ? 'GET /v1/snapshot → profile:{name,avatar,updated_at}' : t("Use MUSE_TOKEN to PUT /v1/profile on the existing relay, with {name,avatar:{mime,data_base64,name}}. The phone key cannot publish.")]);
@@ -394,7 +410,9 @@ $$('[data-step]').forEach(button => button.addEventListener('click', () => { sta
 $('#step-prev').addEventListener('click', () => { state.step = Math.max(0, state.step - 1); renderStep(); });
 $('#step-next').addEventListener('click', () => { state.step = Math.min(3, state.step + 1); renderStep(); });
 $('#prompt-topic').addEventListener('change', event => choosePrompt(event.target.value));
-$('#space-preset').addEventListener('change', event => { state.preset = event.target.value; renderPrompt(); });
+for (const selector of ['#space-preset', '#gallery-preset']) {
+  $(selector).addEventListener('change', event => { state.preset = event.target.value; renderSamples(); renderPrompt(); });
+}
 $$('[data-prompt-link]').forEach(a => a.addEventListener('click', () => choosePrompt(a.dataset.promptLink)));
 $('#copy-prompt').addEventListener('click', () => { void copyText($('#prompt-output').value, $('#prompt-output'), $('#copy-status')); });
 $('#copy-upgrade').addEventListener('click', () => { void copyText($('#upgrade-output').value, $('#upgrade-output'), $('#upgrade-status')); });
@@ -488,6 +506,7 @@ async function applyLanguage(language, updateUrl = false) {
     history.replaceState(null, '', languageHref(getLocale(), location.hash));
   }
   translatePage();
+  renderSamples();
   localizeDemoScreens();
   renderRoute(); renderDemo(); markNavigation(); updateFeedback(); renderFeedbackNotice();
 }

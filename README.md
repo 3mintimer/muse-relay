@@ -58,7 +58,7 @@ The app supports Japanese, English, Simplified Chinese, Traditional Chinese, Spa
 | Topic | Documents |
 | --- | --- |
 | Setup and instructions for Muse | [Setup](docs/relay-setup.md), [relay comparison](docs/relay-comparison.md) |
-| Screens, gestures, and Space controls | [UI](docs/ui.md), [Spaces](docs/spaces.md) |
+| Screens, gestures, and Space controls | [UI](docs/ui.md), [Spaces](docs/spaces.md), [four reusable samples](docs/spaces.md#reuse-a-sample) |
 | Implementing your own relay | [Protocol](docs/protocol.md) |
 | Reference relays | [Gist watcher](adapters/gist/README.md), [Node](docs/server.md), [Cloudflare Worker](server/cloudflare/README.md) |
 | Hardware at home | [ATOM S3](docs/atoms3.md) |

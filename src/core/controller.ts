@@ -1,7 +1,7 @@
 import type { EvenAppBridge, EvenHubEvent } from '@evenrealities/even_hub_sdk';
 import { ImuReportPace, AudioInputSource, AudioSpeakerRole } from '@evenrealities/even_hub_sdk';
 import { getTextWidth } from '@evenrealities/pretext';
-import type { AppController, AppState, Attachment, Message, Relay, RelayRequest, Settings, SpaceItem, SpaceControl, MuseProfile } from './types';
+import type { AppController, AppState, Attachment, Message, Relay, RelayRequest, Settings, Space, SpaceItem, SpaceControl, MuseProfile } from './types';
 import { motionKinds, type MotionKind } from './types';
 import { AvatarMotions, avatarDisplay } from './motions';
 import { connectionSignature, defaults, httpsConnection, validateSettings } from './config';
@@ -359,6 +359,18 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
     if(!relay)throw new Error('Image download');
     try{return await relay.attachment(file,mime,foregroundAbort.signal);}
     catch(e){const code=e instanceof Error?e.message:'';throw new Error('Image download'+(/^HTTP \d{3}$/.test(code)?` ${code}`:''));}
+  }
+  async function loadSpaceImage(space: Space, item: SpaceItem) {
+    if (item.image || !item.image_file || !state.settings.images || !relay) return item.image;
+    const source = relay;
+    const image = await imageAttachment(item.image_file, 'image/png');
+    const latest = state.snapshot.spaces.find(candidate => candidate.id === space.id);
+    const current = latest?.items.find(candidate => candidate.id === item.id);
+    if (source !== relay || !state.settings.images || !current || latest?.updated_at !== space.updated_at
+      || current.ts !== item.ts || current.image_file !== item.image_file) return;
+    current.image ??= image;
+    emit();
+    return current.image;
   }
   const avatarKey=(profile: MuseProfile|undefined=state.snapshot.profile)=>profile?.avatar_file
     ?JSON.stringify([profile.avatar_file,profile.mime_type,profile.updated_at]):profile?.avatar?.data_base64||'';
@@ -817,7 +829,8 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
       let image=current.image?item.image:undefined;
       if(current.image&&!image&&item.image_file&&relay){
         await show(text('画像を読み込み中…','Loading image…'),text('ダブルタップ: 戻る','Double-tap: back'));
-        image=await imageAttachment(item.image_file,'image/png');item.image=image;
+        if(frame!==renderSerial)return;
+        image=await loadSpaceImage(space,item);
       }
       if(frame!==renderSerial)return;
       await show(current.body,current.footer,image);return;
@@ -1495,6 +1508,11 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
         input.onchange=()=>{const file=input.files?.[0];if(!file){resolve(null);return;}if(file.size>20_000_000){reject(new Error('Image too large'));return;}
           const reader=new FileReader();reader.onload=()=>{resizeImage({mime:file.type,name:file.name,data_base64:String(reader.result).split(',')[1]!}).then(resolve,reject);};reader.onerror=()=>reject(new Error('Image read'));reader.readAsDataURL(file);};input.click();});});},
     showMessage:id=>guarded(()=>openMessage(id)),
+    async loadSpaceImage(id, itemId) { await guarded(async () => {
+      const space = state.snapshot.spaces.find(candidate => candidate.id === id);
+      const item = space?.items.find(candidate => candidate.id === itemId);
+      if (space && item) await loadSpaceImage(space, item);
+    }); },
     async loadMessageImage(id){await guarded(async()=>{const m=state.snapshot.messages.find(m=>m.id===id);if(!state.settings.images||!m?.image_file||m.image||!relay)return;
       m.image=await imageAttachment(m.image_file,m.mime_type||'image/png');emit();});},
     async markRead(ids){await guarded(async()=>{

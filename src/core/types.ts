@@ -142,6 +142,7 @@ export interface AppController {
   pickImage(source: 'album' | 'camera'): Promise<Attachment | null>;
   showMessage(id: string): Promise<void>;
   loadMessageImage(id: string): Promise<void>;
+  loadSpaceImage(spaceId: string, itemId: string): Promise<void>;
   markRead(ids: string[]): Promise<void>;
   hideMessages(ids: string[]): Promise<void>;
   restoreHiddenMessages(): Promise<void>;

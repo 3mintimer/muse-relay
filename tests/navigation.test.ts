@@ -359,6 +359,27 @@ test('photo pages omit input and captions until the following chat or Space text
   frame=bodyGeometry(app);assert.match(frame.body.content,/テストカードの本文/);assert.equal(frame.input,undefined);
 });
 
+test('a space image download cannot replace a newer dashboard image with the same file name', async t => {
+  const snapshot = fixture();
+  const item = snapshot.spaces[0]!.items[0]!;
+  item.image_file = 'map.png';
+  item.ts = 1;
+  const app = await appFixture(t, snapshot);
+  const download = deferred<Response>();
+  app.setAttachment(() => download.promise);
+  const loading = app.controller.loadSpaceImage('test-space', item.id);
+  await until(() => app.attachmentReads() === 1, 'the phone should fetch the referenced image');
+  item.ts = 2;
+  await app.controller.refresh();
+  download.resolve(Response.json({mime:'image/png', data_base64:'YQ==', name:'old.png'}));
+  await loading;
+  assert.equal(app.controller.state.snapshot.spaces[0]!.items[0]!.image, undefined);
+  app.setAttachment(async () => Response.json({mime:'image/png', data_base64:'Yg==', name:'current.png'}));
+  await app.controller.loadSpaceImage('test-space', item.id);
+  assert.equal(app.controller.state.snapshot.spaces[0]!.items[0]!.image?.name, 'current.png');
+  assert.equal(app.sent.length, 0);
+});
+
 test('space lists operate buttons, sliders and choices with explicit sends and local cancel',async t=>{
   const app=await appFixture(t,interactiveFixture());
   await app.controller.showSpace('test-space');assert.equal(app.items().length,5);

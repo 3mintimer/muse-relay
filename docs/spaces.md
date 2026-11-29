@@ -19,14 +19,29 @@ flowchart LR
 
 | Step | Action |
 | --- | --- |
-| Choose an example | Start with a schedule, focus timer, or voice memo, then edit its name and purpose |
-| Choose layout and controls | List/cards and buttons, sliders, choices, or microphone |
+| Choose an example | Start with a daily dashboard, schedule, focus timer or meeting point, then edit its name and purpose |
+| Choose layout and controls | Combine lists, cards, text, images and values or status. Buttons, sliders and choices are optional |
 | Review instructions | Generate the instructions; use Edit to return |
 | Give them to Muse | Copy into Muse, or add to the chat draft and then send. Adding a draft does not send it |
 | Receive the export | After Muse creates and exports it, check received Spaces and refresh |
 | Add to the app | Add a received Space, then choose Done. It appears on your phone and G2 |
 
 Examples are request templates. Selecting one does not implement a timer or schedule; Muse supplies the actual content and behavior. If an export already exists, choose **Add → Add from received**.
+
+The daily dashboard example is read-only. Choose both cards and lists to group related entries into a bulleted card. A status item can show “Remaining tasks” as its title and “3 tasks” as its value. Each image has a caption that also works with image display off. On the phone, tap **Load image** for an image stored in a separate relay file.
+
+## Reuse a sample
+
+Open **Spaces → Add → Browse examples** to see sample data. Choose **Use this example**, edit the name, purpose, formats or controls, then choose **Create request**.
+
+| Sample | How it uses the components | Make it yours |
+| --- | --- | --- |
+| Daily dashboard | Cards group an agenda list, a task count and a short note | Replace the agenda with classes or a travel itinerary |
+| Today’s schedule | Choose today or tomorrow, then use a button to request a summary | Change the choices to work and personal calendars |
+| Focus timer | Choose 5–60 minutes on a slider, start with a button and read the remaining time | Adjust the range for reading or breaks |
+| Meeting point | Pair a map with a one-line direction | Replace the entrance and landmark with those at your venue |
+
+Copy one Space from the [four JSON examples](../examples/space-library.json). For HTTPS, send that edited Space to `PUT /v1/spaces/:id`. The reference Gist watcher can export the map caption. Space images require an image-capable exporter.
 
 ## Reorder and remove
 

@@ -204,16 +204,11 @@ img.avatar-preview { width: 48px; height: 48px; margin: 0; }
 }
 .space-add-steps { margin-top: 20px; }
 .space-add-flow { color: var(--even-muted); font-size: 13px; line-height: 1.6; }
-.space-layout-choices, .space-control-choices { min-width: 0; border: 0; padding: 0; margin: 20px 0 0; }
-.space-layout-choices { display: flex; gap: 10px; }
-.space-layout-option { display: flex; flex: 1 1 0; min-width: 0; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; border-radius: 6px; background: var(--even-bg); font-size: 14px; }
-.space-layout-option.is-selected { background: var(--even-highlight); color: var(--even-on-highlight); }
-.space-layout-option .even-radio { margin-left: auto; color: inherit; }
-.space-layout-preview { display: flex; flex-basis: 100%; gap: 4px; height: 35px; }
-.space-layout-preview i { display: block; background: currentColor; opacity: .35; border-radius: 2px; }
-.preview-list { flex-direction: column; }
-.preview-list i { height: 7px; }
-.preview-cards i { flex: 1 1 0; }
+.space-format-choices, .space-control-choices { min-width: 0; border: 0; padding: 0; margin: 20px 0 0; }
+.space-format-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.space-format-option { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 10px; border-radius: 6px; background: var(--even-bg); overflow-wrap: anywhere; }
+.space-format-option:has(input:checked) { background: var(--even-highlight); color: var(--even-on-highlight); }
+.space-format-option input { accent-color: currentColor; width: 18px; height: 18px; flex: none; margin: 0; }
 .space-control-choices .even-row { padding-left: 0; padding-right: 0; }
 .space-received { display: flex; align-items: center; gap: 12px; padding: 14px; margin: 12px 0; }
 .space-received > .even-button { flex: 0 0 auto; }
@@ -223,6 +218,7 @@ img.avatar-preview { width: 48px; height: 48px; margin: 0; }
 .space-actions > .muted { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .space-item { padding: 16px; margin-bottom: 12px; }
 .space-item h3 { margin: 0; }
+.space-bullets { padding-inline-start: 1.4em; }
 .settings-save { margin: 0 0 24px; }
 .danger-button { color: var(--even-danger) !important; }
 .app-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; z-index: 5; background: var(--even-bg); border: 0; box-shadow: none; }

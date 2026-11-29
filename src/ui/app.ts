@@ -4,16 +4,18 @@ import { avatarDisplay } from '../core/motions';
 import { headAngleDial } from './head-angle';
 import { connectionSignature, defaults, endpoint, resolveSonioxConnection, sonioxAuthMode } from '../core/config';
 import { button, el, externalLink, icon, type IconName } from './dom';
-import { animationPrompt, avatarPrompt, museSetupPrompt, spacePrompt, type SpacePromptControl, type SpacePromptOptions } from './prompts';
+import { animationPrompt, avatarPrompt, museSetupPrompt, spacePrompt, type SpaceFormat, type SpacePromptControl, type SpacePromptOptions } from './prompts';
 import { locales, resolveLocale, translate } from '../core/i18n';
 import { motionKinds, type MotionKind, type Language } from '../core/types';
 import { checkSonioxConnection } from '../core/soniox';
+import { spaceSamples, sampleControls, samplePreview, type SpaceSample } from '../../guide/web/space-samples.js';
+import '../../guide/web/space-samples.css';
 import { sliderValue } from '../../protocol/space-controls.mjs';
 
 type View = 'chat' | 'spaces' | 'settings' | 'shortcuts';
 type FeedbackLocation = 'page' | 'connection' | 'save' | 'prompts' | 'voice' | 'avatar';
-type SpaceAddPage = 'choose' | 'create' | 'prompt' | 'receive' | 'register';
-type SpaceExample = 'schedule' | 'focus' | 'notes';
+type SpaceAddPage = 'choose' | 'samples' | 'create' | 'prompt' | 'receive' | 'register';
+type SpaceExample = SpaceSample['id'];
 
 const guideUrl = 'https://muse-relay-guide.spicy-cup-4319.chatgpt.site/';
 type GuideSection = 'setup' | 'connection' | 'voice' | 'relay' | 'feedback';
@@ -34,7 +36,8 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
   let activeSpace = '';
   let editingSpaces = false;
   let spaceAddPage: SpaceAddPage | null = null;
-  let spaceExample: SpaceExample = 'schedule';
+  let spaceExample: SpaceExample = 'dashboard';
+  let browsingExample: SpaceExample = 'dashboard';
   let spaceCreation: SpacePromptOptions | null = null;
   let spaceToRemove: {id: string; title: string} | null = null;
   const spaceDrafts=new Map<string,{signature:string;value:number|string}>();
@@ -658,16 +661,28 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
     card.append(actions);
     return card;
   }
-  function spaceExamples(): {id: SpaceExample; label: string; options: SpacePromptOptions}[] {
-    return [
-      { id: 'schedule', label: t('予定', 'Schedule'), options: { name: t('今日の予定', 'Today’s schedule'), purpose: t('今日と明日の予定を一覧にし、ボタンで要約する。', 'List today’s and tomorrow’s events, with a button to summarize them.'), layout: 'list', controls: ['button', 'choice'] } },
-      { id: 'focus', label: t('集中タイマー', 'Focus timer'), options: { name: t('集中タイマー', 'Focus timer'), purpose: t('集中時間を5〜60分で選び、開始・停止と残り時間を表示する。', 'Choose 5–60 minutes of focus time, with start/stop controls and time remaining.'), layout: 'list', controls: ['slider', 'button'] } },
-      { id: 'notes', label: t('音声メモ', 'Voice notes'), options: { name: t('音声メモ', 'Voice notes'), purpose: t('音声でメモを追加し、日時と文字起こしを新しい順に表示する。', 'Add voice notes and show their dates and transcripts, newest first.'), layout: 'cards', controls: ['microphone'] } },
-    ];
+  function spaceExamples(): SpaceSample[] {
+    return spaceSamples(t);
   }
   function useSpaceExample(id: SpaceExample) {
-    const example = spaceExamples().find(item => item.id === id)!;
-    spaceExample = id; spaceCreation = { ...example.options, controls: [...example.options.controls] };
+    const sample = spaceExamples().find(item => item.id === id)!;
+    spaceExample = id;
+    spaceCreation = {name:sample.title, purpose:sample.purpose, formats:[...sample.formats], controls:sampleControls(sample), example:sample.space};
+  }
+  function samplePicker(id: SpaceExample, change: (id:SpaceExample) => void) {
+    const title = t('例から始める', 'Start from an example');
+    const picker = el('select', 'even-input');
+    picker.setAttribute('aria-label', title); focusKey(picker, 'space-example');
+    for (const sample of spaceExamples()) {
+      const option = el('option', '', sample.title);
+      option.value = sample.id; option.selected = sample.id === id; picker.append(option);
+    }
+    onSelect(picker, value => { change(value as SpaceExample); render(); });
+    return el('label', 'field', el('span', 'field-label', title), picker);
+  }
+  function canCreateSpace() {
+    return !!spaceCreation?.name.trim() && !!spaceCreation.purpose.trim()
+      && (spaceCreation.formats.length > 0 || spaceCreation.controls.length > 0);
   }
   function spaceCreationField(key: 'name' | 'purpose', label: string) {
     const row = el('label', 'field', el('span', 'field-label', label));
@@ -678,7 +693,7 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
     input.addEventListener('input', () => {
       spaceCreation![key] = input.value;
       const next = root.querySelector<HTMLButtonElement>('[data-space-create]');
-      if (next) next.disabled = !spaceCreation!.name.trim() || !spaceCreation!.purpose.trim();
+      if (next) next.disabled = !canCreateSpace();
     });
     row.append(input); return row;
   }
@@ -695,8 +710,18 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
       el('h2', 'page-title', t('スペースを追加', 'Add a space')));
     if (spaceAddPage === 'choose') {
       content.append(el('div', 'space-add-choices',
-        button(t('Museに作成を依頼', 'Ask Muse to create'), () => { if (!spaceCreation) useSpaceExample('schedule'); spaceAddPage = 'create'; render(); }, { icon: 'chat', className: 'full-width' }),
+        button(t('Museに作成を依頼', 'Ask Muse to create'), () => { if (!spaceCreation) useSpaceExample('dashboard'); spaceAddPage = 'create'; render(); }, { icon: 'chat', className: 'full-width' }),
+        button(t('サンプルを見る', 'Browse examples'), () => { spaceAddPage = 'samples'; render(); }, { secondary: true, icon: 'spaces', className: 'full-width' }),
         button(t('受信済みから追加', 'Add an exported space'), () => { spaceAddPage = 'receive'; render(); }, { secondary: true, icon: 'spaces', className: 'full-width' })));
+      return content;
+    }
+    if (spaceAddPage === 'samples') {
+      const sample = spaceExamples().find(item => item.id === browsingExample)!;
+      const card = el('section', 'even-card form-card', samplePicker(browsingExample, id => { browsingExample = id; }),
+        small(sample.purpose), samplePreview(sample, t));
+      content.append(card, button(t('この例を使う', 'Use this example'), () => {
+        useSpaceExample(browsingExample); spaceAddPage = 'create'; render();
+      }, { icon:'arrow', className:'full-width' }));
       return content;
     }
     const currentStep = spaceAddPage === 'register' ? 2 : spaceAddPage === 'receive' ? 1 : 0;
@@ -707,27 +732,49 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
     }); content.append(progress);
     if (spaceAddPage === 'create') {
       const form = el('div', 'even-card form-card');
-      const presets = el('label', 'field', el('span', 'field-label', t('例から始める', 'Start from an example')));
-      const preset = el('select', 'even-input'); preset.setAttribute('aria-label', t('例から始める', 'Start from an example')); focusKey(preset, 'space-example');
-      for (const example of spaceExamples()) { const option = el('option', '', example.label); option.value = example.id; option.selected = spaceExample === example.id; preset.append(option); }
-      onSelect(preset, value => { useSpaceExample(value as SpaceExample); render(); }); presets.append(preset);
+      const presets = samplePicker(spaceExample, useSpaceExample);
       form.append(presets, spaceCreationField('name', t('名前', 'Name')), spaceCreationField('purpose', t('用途', 'Purpose')));
-      const layout = el('fieldset', 'space-layout-choices', el('legend', 'field-label', t('表示形式', 'Layout')));
-      for (const mode of ['list', 'cards'] as const) {
-        const input = el('input', 'even-radio'); input.type = 'radio'; input.name = 'space-layout'; input.checked = spaceCreation!.layout === mode;
-        input.addEventListener('change', () => { spaceCreation!.layout = mode; render(); });
-        const preview = el('span', `space-layout-preview preview-${mode}`, el('i'), el('i'), el('i')); preview.setAttribute('aria-hidden', 'true');
-        layout.append(el('label', `space-layout-option ${input.checked ? 'is-selected' : ''}`, preview, el('span', '', mode === 'list' ? t('リスト', 'List') : t('カード', 'Cards')), input));
+      const creation = spaceCreation!;
+      const formats = el('fieldset', 'space-format-choices', el('legend', 'field-label', t('表示形式（複数選択）', 'Display formats (select any)')));
+      const choices: [SpaceFormat, string][] = [
+        ['list', t('リスト', 'List')], ['cards', t('カード', 'Cards')], ['text', t('テキスト', 'Text')],
+        ['image', t('画像', 'Image')], ['status', t('数値・状態', 'Value or status')],
+      ];
+      const grid = el('div', 'space-format-grid');
+      for (const [format, label] of choices) {
+        const input = el('input'); input.type = 'checkbox'; input.checked = creation.formats.includes(format);
+        focusKey(input, `format-${format}`);
+        input.addEventListener('change', () => {
+          creation.example = undefined;
+          creation.formats = input.checked ? [...creation.formats, format] : creation.formats.filter(value => value !== format);
+          render();
+        });
+        grid.append(el('label', 'space-format-option', input, el('span', '', label)));
       }
-      form.append(layout);
-      const controls = el('fieldset', 'space-control-choices', el('legend', 'field-label', t('追加する操作', 'Controls to include')));
-      const types: [SpacePromptControl, string][] = [['button', t('ボタン', 'Button')], ['slider', t('スライダー', 'Slider')], ['choice', t('選択肢', 'Choice')], ['microphone', t('マイク', 'Microphone')]];
-      for (const [type, label] of types) controls.append(toggle(label, spaceCreation!.controls.includes(type), checked => { spaceCreation!.controls = checked ? [...spaceCreation!.controls, type] : spaceCreation!.controls.filter(item => item !== type); }));
+      formats.append(grid);
+      if (creation.formats.includes('list') && creation.formats.includes('cards')) {
+        formats.append(small(t('カード内にリストを表示します。', 'Lists appear inside cards.')));
+      }
+      if (creation.formats.includes('image') && !s.settings.images) {
+        formats.append(small(t('画像表示はオフです。説明文を表示します。', 'Image display is off. Captions will be shown.')));
+      }
+      form.append(formats);
+      const controls = el('fieldset', 'space-control-choices', el('legend', 'field-label', t('追加する操作（任意）', 'Controls (optional)')));
+      const types: [SpacePromptControl, string][] = [['button', t('ボタン', 'Button')], ['slider', t('スライダー', 'Slider')], ['choice', t('選択肢', 'Choice')]];
+      for (const [type, label] of types) {
+        const row = toggle(label, creation.controls.includes(type), checked => {
+          creation.example = undefined;
+          creation.controls = checked ? [...creation.controls, type] : creation.controls.filter(value => value !== type);
+          render();
+        });
+        focusKey(row.querySelector('input')!, `space-control-${type}`); controls.append(row);
+      }
+      if (!creation.formats.length && !creation.controls.length) controls.append(small(t('表示形式か操作を1つ以上選んでください。', 'Select at least one display format or control.')));
       form.append(controls); content.append(form);
-      const next = button(t('依頼文を作る', 'Create request'), () => { spaceAddPage = 'prompt'; render(); }, { icon: 'arrow', className: 'full-width', disabled: !spaceCreation!.name.trim() || !spaceCreation!.purpose.trim() }); next.dataset.spaceCreate = '';
+      const next = button(t('依頼文を作る', 'Create request'), () => { spaceAddPage = 'prompt'; render(); }, { icon: 'arrow', className: 'full-width', disabled: !canCreateSpace() }); next.dataset.spaceCreate = '';
       content.append(el('div', 'wizard-actions', next));
     } else if (spaceAddPage === 'prompt') {
-      const request = spacePrompt(s.settings, spaceCreation!, s.snapshot.capabilities?.live_transcription === true);
+      const request = spacePrompt(s.settings, spaceCreation!);
       content.append(el('div', 'page-toolbar', el('h3', '', spaceCreation!.name), el('span', 'muted', relayName(s.settings.relay))));
       const text = el('textarea', 'even-input prompt-text'); text.readOnly = true; text.value = request; text.rows = 9; text.setAttribute('aria-label', t('Museへの依頼文', 'Request for Muse')); focusKey(text, 'space-prompt');
       content.append(text, el('div', 'space-prompt-actions',
@@ -749,7 +796,7 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
         await controller.refresh(); if (spaceAddPage === 'receive' || spaceAddPage === 'register') spaceAddPage = 'register';
       }); }, { icon: 'refresh', className: 'full-width', disabled: !editable() }));
       if (spaceAddPage === 'register') {
-        if (!s.snapshot.spaces.length) content.append(el('div', 'empty-state', icon('spaces'), el('h3', '', t('受信したスペースはありません', 'No spaces received')), button(t('Museへの依頼文を作る', 'Create a request for Muse'), () => { if (!spaceCreation) useSpaceExample('schedule'); spaceAddPage = 'create'; render(); }, { secondary: true, icon: 'chat' })));
+        if (!s.snapshot.spaces.length) content.append(el('div', 'empty-state', icon('spaces'), el('h3', '', t('受信したスペースはありません', 'No spaces received')), button(t('Museへの依頼文を作る', 'Create a request for Muse'), () => { if (!spaceCreation) useSpaceExample('dashboard'); spaceAddPage = 'create'; render(); }, { secondary: true, icon: 'chat' })));
         for (const space of s.snapshot.spaces) {
           const added = s.selectedSpaceIds.includes(space.id);
           content.append(el('article', 'even-card space-received', el('div', 'space-received-copy', el('h3', '', space.title), el('span', 'muted', t('{count} 件', '{count} items', { count: space.items.length }))),
@@ -814,9 +861,18 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
       const items=el('div',space.layout==='cards'?'space-cards':'even-card space-list');content.append(items);
       for (const item of space.items) {
         const card = el('article', `${space.layout==='cards'?'even-card ':''}space-item`, el('h3', '', item.title));
-        if(item.text)card.append(el('p','message-body',item.text));
+        if (item.text) {
+          const lines = item.text.trim().split(/\r?\n/);
+          const body = lines.every(line => line.startsWith('• '))
+            ? el('ul', 'message-body space-bullets', ...lines.map(line => el('li', '', line.slice(2))))
+            : el('p', 'message-body', item.text);
+          card.append(body);
+        }
         if (!s.settings.images && (item.image || item.image_file)) card.append(enableImages());
         if (s.settings.images && item.image) card.append(imagePreview(item.image));
+        else if (s.settings.images && item.image_file) card.append(button(t('画像を読み込む', 'Load image'), () => {
+          void run(() => controller.loadSpaceImage(space.id, item.id));
+        }, { secondary: true, icon: 'image', disabled: !editable(), className: 'small-button' }));
         if(item.control)card.append(spaceControl(space,item));
         else card.append(button(t('グラスに表示', 'Show on glasses'), () => { void run(() => controller.showSpace(space.id, item.id)); }, { secondary: true, icon: 'glasses', className: 'small-button' })); items.append(card);
       }
@@ -1096,11 +1152,11 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
   }
   function tutorialDialog() {
     const spaces = tutorialMode === 'spaces';
-    const titles = spaces ? [t('リストで選択','Select from a list'),t('ボタンを実行','Run a button'),t('スライダーを調整','Adjust a slider'),t('マイクで入力','Use voice input'),t('ダブルタップで戻る','Double-tap to go back')]
+    const titles = spaces ? [t('リストで選択','Select from a list'),t('ボタンを実行','Run a button'),t('スライダーを調整','Adjust a slider'),t('カードを読む', 'Read a card'),t('ダブルタップで戻る','Double-tap to go back')]
       : [t('スワイプで移動','Swipe to navigate'),t('タップで開く','Tap to open'),t('長押しで話す','Hold to speak'),t('ダブルタップで戻る','Double-tap to go back'),t('非表示から戻る','Restore a hidden display')];
-    const instructions = spaces ? [t('上下にスワイプして行を選び、タップ。Contextual Menu でリスト／カード表示を切り替えます。','Swipe to select a row, then tap. Switch list/card view in the contextual menu.'),t('タップで送信。確認画面があるボタンは、もう一度タップで実行します。','Tap to send. A button with confirmation needs another tap to run.'),t('上スワイプで増加、下で減少。タップで送信、ダブルタップで中止。','Swipe up to increase, down to decrease. Tap to send, double-tap to cancel.'),t('マイクの行をタップで録音開始。タップで送信、ダブルタップで中止。','Tap a microphone row to record. Tap to send, double-tap to cancel.'),t('項目 → 項目一覧 → スペース一覧 → ホーム。カード表示では項目からスペース一覧へ戻ります。','Item → item list → Spaces → Home. Card view returns from an item to Spaces.')]
+    const instructions = spaces ? [t('上下にスワイプして行を選び、タップ。Contextual Menu でリスト／カード表示を切り替えます。','Swipe to select a row, then tap. Switch list/card view in the contextual menu.'),t('タップで送信。確認画面があるボタンは、もう一度タップで実行します。','Tap to send. A button with confirmation needs another tap to run.'),t('上スワイプで増加、下で減少。タップで送信、ダブルタップで中止。','Swipe up to increase, down to decrease. Tap to send, double-tap to cancel.'),t('カードをタップすると続きを読めます。上下にスワイプすると別の項目に移ります。', 'Tap a card to read the next page. Swipe up or down to move between items.'),t('項目 → 項目一覧 → スペース一覧 → ホーム。カード表示では項目からスペース一覧へ戻ります。','Item → item list → Spaces → Home. Card view returns from an item to Spaces.')]
       : [t('ホームでは項目を選択。チャットでは前後のメッセージへ切り替えます。','On Home, select an item. In Chat, move between messages.'),t('ホームの「チャット」をタップで開きます。本文ではタップで次のページへ。','Tap Chat on Home to open it. Tap the message for its next page.'),t('長押しで話し、離すと送信します。上限は {seconds} 秒です。','Hold to speak, then release to send. Limit: {seconds} seconds.',{seconds:120}),t('チャットからホームへ戻ります。ホームでは終了確認、録音中は中止です。','Return from Chat to Home. On Home, open the exit confirmation; while recording, cancel.'),t('Ring／タッチパッドの最初の操作 → 直前画面。長押し → 復帰して録音。','First Ring/touchpad input → previous screen. Hold → restore and record.')];
-    const mock = spaces ? [t('今日の予定 · 3件\n要約する · 実行\n集中時間 · 25 分\nメモ · 音声','Today · 3 events\nSummarize · Run\nFocus time · 25 min\nNote · Voice'),t('中継が受け付けました','Accepted by relay'),t('集中時間\n30 分\n[======----------]','Focus time\n30 min\n[======----------]'),t('メモ\n録音中…','Note\nRecording…'),t('予定\n買い物\nメモ','Schedule\nShopping\nNotes')]
+    const mock = spaces ? [t('今日の予定 · 3件\n要約する · 実行\n集中時間 · 25 分', 'Today · 3 events\nSummarize · Run\nFocus time · 25 min'),t('中継が受け付けました','Accepted by relay'),t('集中時間\n30 分\n[======----------]','Focus time\n30 min\n[======----------]'),t('今日の予定\n• 10:00 打ち合わせ\n• 14:00 図書館', 'Today’s schedule\n• 10:00 Meeting\n• 14:00 Library'),t('予定\n買い物\nメモ','Schedule\nShopping\nNotes')]
       : [t('Muse · 新しいメッセージ','Muse · New message'),t('メッセージの本文\nタップで次のページへ','Message text\nTap for the next page'),t('録音中…\n離すと送信','Recording…\nRelease to send'),[t('チャット','Chat'),t('スペース','Spaces'),t('設定','Settings')].join('\n'),t('メッセージの本文\nタップで次のページへ','Message text\nTap for the next page')];
     const dialog = el('dialog', 'tutorial-dialog'); dialog.setAttribute('aria-labelledby', 'tutorial-title');
     const close = button(t('閉じる', 'Close'), () => { tutorial = false; render(); }, { secondary: true, icon: 'close', className: 'small-button' });

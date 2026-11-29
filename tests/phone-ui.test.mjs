@@ -81,6 +81,82 @@ async function swipeToControl(touch, control) {
   assert.fail(`Vertical swipes could not reach ${control}: ${JSON.stringify(positions.slice(-5))}`);
 }
 
+test('a dashboard request combines display formats, survives editing and sends only on user request', { timeout: 45_000 }, async t => {
+  const { page, touch } = await openPhone(t);
+  const posts = [];
+  await page.route('**/v1/requests', route => { posts.push(route.request().method()); return route.fulfill({json:{}}); });
+  const button = name => page.getByRole('button', {name, exact:true});
+  await button('Spaces').tap();
+  await button('Add').tap();
+  await button('Ask Muse to create').tap();
+  assert.equal(await page.getByLabel('Name', {exact:true}).inputValue(), 'Daily dashboard');
+  assert.deepEqual(await page.getByRole('switch').count(), 3);
+  for (const name of ['Cards','List','Text','Value or status']) assert.ok(await page.getByLabel(name, {exact:true}).isChecked());
+  const formats = page.getByRole('checkbox');
+  for (const input of await formats.all()) await input.uncheck();
+  const create = button('Create request');
+  assert.ok(await create.isDisabled());
+  const action = page.getByRole('switch', {name:'Button', exact:true});
+  await action.check();
+  assert.ok(await create.isEnabled());
+  await action.uncheck();
+  for (const input of await formats.all()) await input.check();
+  await page.getByText('Image display is off. Captions will be shown.').waitFor();
+  const purpose = page.getByLabel('Purpose', {exact:true});
+  await purpose.fill('Read my next event and remaining tasks.');
+  await purpose.focus();
+  await page.evaluate(() => {
+    Object.defineProperty(visualViewport, 'height', {configurable:true, value:320});
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  await swipeToControl(touch, create);
+  await swipeToControl(touch, purpose);
+  const point = await swipeToControl(touch, create);
+  await page.touchscreen.tap(point.x, point.y);
+  const prompt = page.getByRole('textbox', {name:'Request for Muse'});
+  const value = await prompt.inputValue();
+  assert.match(value, /Read my next event and remaining tasks/);
+  assert.match(value, /layout:"cards".+one line per entry/);
+  assert.match(value, /Omit control from every item/);
+  assert.match(value, /image:\{mime,data_base64,name\}/);
+  await button('Edit').tap();
+  assert.equal(await page.locator('.space-format-grid input:checked').count(), 5);
+  await create.tap();
+  await button('Add to chat draft').tap();
+  assert.equal(await page.getByLabel('Message', {exact:true}).inputValue(), value);
+  assert.deepEqual(posts, []);
+});
+
+test('received dashboard cards show lists, values, text and relay images without sending commands', async t => {
+  const snapshot = { messages:[], spaces:[{id:'dashboard', title:'Briefing', layout:'cards', items:[
+    {id:'agenda', title:'Agenda', text:'• Meeting\n• Library'},
+    {id:'remaining', title:'Remaining tasks', text:'3 tasks'},
+    {id:'map', title:'Map', text:'Meet at the north entrance.', image_file:'map.png'}
+  ]}] };
+  const {page} = await openPhone(t, snapshot, {images:true, theme:'dark'});
+  const posts = [];
+  await page.route('**/v1/requests', route => { posts.push(route.request().method()); return route.fulfill({json:{}}); });
+  await page.route('**/v1/files/map.png', route => route.fulfill({json:{name:'Map', mime:'image/png',
+    data_base64:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg=='}}));
+  const button = name => page.getByRole('button', {name, exact:true});
+  await button('Spaces').tap();
+  await button('Add').tap();
+  await button('Add an exported space').tap();
+  await button('Refresh to receive').tap();
+  await button('Add').tap();
+  await button('Done').tap();
+  await button('Briefing').tap();
+  assert.deepEqual(await page.locator('.space-item li').allTextContents(), ['Meeting','Library']);
+  assert.equal(await page.locator('.space-item').count(), 3);
+  await page.getByText('3 tasks', {exact:true}).waitFor();
+  await page.getByText('Meet at the north entrance.', {exact:true}).waitFor();
+  await button('Load image').tap();
+  const image = page.getByRole('img', {name:'Map'});
+  await image.waitFor();
+  assert.ok(await image.evaluate(async img => { await img.decode(); return img.naturalWidth > 0; }));
+  assert.deepEqual(posts, []);
+});
+
 test('chat history scrolls to the oldest message and back to the composer', { timeout: 30_000 }, async t => {
   const messages = Array.from({ length: 8 }, (_, i) => ({
     id: 'test-' + i, from: 'Muse', type: 'text', text: 'Fixture message ' + i, ts: i + 1
@@ -436,4 +512,31 @@ test('three saved prompts send from the composer and Usage isolates the matching
   await nav.getByRole('button',{name:'Chat'}).tap();
   await page.getByText('Unrelated conversation',{exact:true}).waitFor();
   assert.equal(await page.getByText('Demo plan · 20 tokens').count(),0);
+});
+
+test('Space samples can be browsed offline and reused as an editable unsent request', async t => {
+  const {page} = await openPhone(t);
+  const posts = [];
+  await page.route('**/v1/requests', route => { posts.push(route.request().method()); return route.fulfill({json:{}}); });
+  const button = name => page.getByRole('button', {name,exact:true});
+  await button('Spaces').tap();
+  await button('Add').tap();
+  await button('Browse examples').tap();
+  const select = page.getByLabel('Start from an example');
+  for (const id of ['schedule','focus','map']) {
+    await select.selectOption(id);
+    await page.locator('.space-sample-row').first().waitFor();
+    if (id === 'focus') assert.equal(await page.getByRole('meter').getAttribute('value'), '25');
+  }
+  await page.locator('.space-sample-row img').evaluate(img => img.decode());
+  await button('Use this example').tap();
+  assert.equal(await page.getByLabel('Name',{exact:true}).inputValue(), 'Meeting point');
+  assert.ok(await page.getByRole('checkbox',{name:'Image',exact:true}).isChecked());
+  await page.getByLabel('Name',{exact:true}).fill('Book club');
+  await button('Create request').tap();
+  const output = await page.getByLabel('Request for Muse').inputValue();
+  assert.match(output,/Book club/);
+  assert.match(output,/meeting-point.png/);
+  assert.ok(output.length < 6000);
+  assert.deepEqual(posts, []);
 });

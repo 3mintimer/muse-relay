@@ -1,4 +1,4 @@
-import type { Settings } from '../core/types';
+import type { Settings, Space } from '../core/types';
 import { MOTION_SPACE_ID } from '../core/types';
 import { sonioxAuthMode } from '../core/config';
 import { languageName } from '../core/i18n';
@@ -23,39 +23,53 @@ function relayTranscription(settings: Settings): string {
     : 'Reuse the relay\'s existing audio handling. The reference Gadget relay forwards the WAV to Muse through the SDK. If a custom relay already transcribes WAV on the server, use its configured transcriber and pass the transcript to Muse.';
 }
 
-export type SpacePromptControl = 'button' | 'slider' | 'choice' | 'microphone';
+export type SpacePromptControl = 'button' | 'slider' | 'choice';
+export type SpaceFormat = 'list' | 'cards' | 'text' | 'image' | 'status';
 export interface SpacePromptOptions {
   name: string;
   purpose: string;
-  layout: 'list' | 'cards';
+  formats: SpaceFormat[];
+  example?: Space;
   controls: SpacePromptControl[];
 }
 
 /** A focused creation request. Connection secrets and personal URLs stay in settings. */
-export function spacePrompt(settings: Settings, options: SpacePromptOptions, relayLiveVoice = false): string {
+export function spacePrompt(settings: Settings, options: SpacePromptOptions): string {
   const controls = {
     button: {type:'button', label:'Run', confirm:'Run this action?'},
     slider: {type:'slider', min:5, max:60, step:5, value:25, unit:'min'},
     choice: {type:'choice', options:[{id:'today',title:'Today'},{id:'tomorrow',title:'Tomorrow'}], value:'today'},
-    microphone: {type:'microphone'},
   };
   const selected = [...new Set(options.controls)].map(type => controls[type]);
   const transport = settings.relay === 'gist'
-    ? 'GitHub Gist: write muse-relay-spaces.json as {spaces:[...]}. Read immutable muse-relay-request-<id>.json files; a voice attachment is audio_file/audio_mime/audio_name and the referenced file contains base64 WAV. The optional adapters/gist handler can return spaces in its result. Use the existing configured Gist writer, preserve other exports, and keep a single writer.'
+    ? 'Write muse-relay-spaces.json as {spaces:[...]} in the configured GitHub Gist. Read immutable muse-relay-request-<id>.json files. The optional adapters/gist handler can return spaces in its result. Use the existing Gist writer and preserve other exports.'
     : settings.relay === 'custom' ? 'Use my server’s own Muse integration to publish this space in the spaces array of GET /v1/snapshot. Preserve all other exports.'
     : 'Muse Gadget SDK via my existing HTTPS relay/home gadget: use the separate MUSE_TOKEN for GET <relay>/v1/spaces and PUT <relay>/v1/spaces/<id>. Put the single space object with the same ID as in the URL. On an older relay, only use the existing full-list write flow if you have the complete export to preserve. Reuse the configured secure credentials; the phone token cannot publish. If needed, the hosting gateway key goes only to that relay origin. SDK display.draw_* does not create a G2 space.';
-  const voice = !options.controls.includes('microphone') ? '' : settings.voice === 'soniox' || (settings.relay !== 'gist' && relayLiveVoice)
-    ? 'Microphone actions carry final Soniox text. Use it directly; do not transcribe it again.'
-    : `A submitted microphone action carries one mono PCM WAV from the ${settings.mic === 'phone' ? 'phone' : 'G2'} microphone. ${relayTranscription(settings)} Use the result to update the space.`;
+  const {formats} = options;
+  const cards = formats.includes('cards') || (!formats.includes('list') && (formats.includes('text') || formats.includes('image')));
+  const imageInstructions = settings.relay === 'gist'
+    ? 'For a direct Gist export use image:{mime,data_base64,name} or image_file pointing to a PNG base64 file. The bundled Gist watcher only exports text and controls in spaces. If using that watcher, publish the caption and tell me the image was omitted.'
+    : 'Attach PNG, JPEG or WebP bytes as image:{mime,data_base64,name}, up to 250000 decoded bytes per image.';
+  const descriptions: Record<SpaceFormat, string> = {
+    list: cards ? 'Put related entries in a card as a list, one line per entry starting with “• ”.' : 'Use one item per list entry with a short title and a readable detail.',
+    cards: 'Group related information into titled cards in reading order. Put the information I need at a glance on the first card.',
+    text: 'Include a plain-text briefing in an item’s text field.',
+    image: `Include a read-only image item with a descriptive text caption. ${imageInstructions}${settings.images ? '' : ' Image display is off on my phone and G2. The caption must work on its own.'}`,
+    status: 'For each metric or status, use the label as the title and the current value with its unit or state as short text. Use values from Muse’s available data and label unavailable values.',
+  };
   return [
     `Create or adapt a Muse space named ${JSON.stringify(options.name.trim())}. Purpose: ${JSON.stringify(options.purpose.trim())}. Use ${languageName(settings.language)} for all titles, content and replies.`,
-    `Use layout:${JSON.stringify(options.layout)}. ${selected.length ? `Include only these built-in control types; adapt labels, ranges and options to the purpose: ${JSON.stringify(selected)}.` : 'Use read-only text items without controls.'} Put results/current values in the exported items. Buttons act only when explicitly tapped; a slider/choice sends only when confirmed; a microphone starts only when selected.`,
-    'Export this space as {id,title,layout,items:[{id,title,text,control?}]}. Use stable ASCII IDs, at most 20 spaces and 50 items per space. Preserve every other space. Reuse a matching space instead of creating duplicates. Export declarative data, not HTML, scripts or embedded Muse pages.',
+    `Use layout:${JSON.stringify(cards ? 'cards' : 'list')}. ${formats.map(format => descriptions[format]).join(' ')}`.trim(),
+    selected.length
+      ? `Keep display items read-only. Put each requested action in its own item. Include only these control types and adapt their labels, ranges and options to the purpose: ${JSON.stringify(selected)}.`
+      : 'Make every item read-only. Omit control from every item. Opening or reading the dashboard must never send a command.',
+    'Export this space as {id,title,layout,items:[{id,title,text}]}, adding only the optional fields requested above. Use stable ASCII IDs, at most 20 spaces and 50 items per space. Preserve every other space. Reuse a matching space instead of creating duplicates. Export declarative data, not HTML, scripts or embedded Muse pages.',
+    options.example ? `Use this example for the structure. Replace its sample data with content for my stated purpose: ${JSON.stringify(options.example)}` : '',
     transport,
-    'Handle kind:"space", space_id and space_action:{item_id,type,value?} through the existing Muse Relay transport. Slider value is numeric; choice value is an option ID. Button/microphone have no value. Handle each request ID once, perform only the requested action, then publish the updated export. A space request without space_action only refreshes; it must not trigger an action. Queue acceptance is not completion.',
-    voice ? `${voice} ${speakerInstruction(settings)}` : '',
+    'A kind:"space" request with space_id and no space_action only refreshes the displayed data.',
+    selected.length ? 'For each explicit action, declare its control on the item. Handle space_action:{item_id,type,value?} once per request ID. Use the selected option ID or numeric slider value when applicable. Publish the resulting values after completing the action.' : '',
     'After processing, publish a reply with reply_to equal to the original request ID so the app can show completion. Preserve other messages and exports. Do not alter the existing relay or transcription setup for this space.',
-    'G2 must work with tap, swipe and double-tap only: tap opens/runs/confirms; swipe selects or adjusts; double-tap returns/cancels. No keyboard, pointer, external page or long press. Keep the space understandable with text alone.',
+    'Keep titles short and the content readable on G2 with tap, swipe and double-tap. Put essential information in the title and text.',
     'Keep credentials and personal relay URLs out of replies/exports. After publishing, tell me to refresh Spaces in Muse Relay and add the received space. Report only what was actually created and exported.',
   ].filter(Boolean).join('\n\n');
 }

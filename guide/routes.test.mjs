@@ -147,3 +147,16 @@ test('legacy language queries, English alias, and conditional requests use the c
   assert.equal((await guide.fetch(new Request(`${origin}/`, { headers: { 'if-none-match': etag } }), {})).status, 200);
   assert.equal((await guide.fetch(new Request(`${origin}/not-a-language/`), {})).status, 404);
 });
+
+test('the reusable gallery covers all five formats and three controls with valid portable exports', async () => {
+  const {spaceSamples,sampleControls} = await import('./web/space-samples.js');
+  const samples = spaceSamples((ja,en) => en);
+  assert.deepEqual(new Set(samples.flatMap(s => s.formats)),new Set(['list','cards','text','image','status']));
+  assert.deepEqual(new Set(samples.flatMap(sampleControls)),new Set(['choice','slider','button']));
+  let library;
+  try { library = JSON.parse(await readFile(new URL('../examples/space-library.json',import.meta.url),'utf8')); }
+  catch (error) { if (error.code === 'ENOENT') return; throw error; } // Standalone guide checkout.
+  assert.deepEqual(library.spaces,samples.map(s => s.space));
+  const {validateSpaces} = await import('../server/core.mjs');
+  assert.equal(validateSpaces(library).length,4);
+});

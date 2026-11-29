@@ -71,8 +71,8 @@ The phone microphone uses all audio. The app preserves the G2 selection and rest
 
 | Screen sequence | Action |
 | --- | --- |
-| Spaces → Add → Ask Muse to create | Start from a schedule, focus timer, or voice-note example, then edit name/purpose |
-| Layout and controls | Choose list/cards and buttons, sliders, choices, or microphones |
+| Spaces → Add → Ask Muse to create | Start from a daily dashboard, schedule, focus timer or meeting point, then edit name/purpose |
+| Layout and controls | Combine lists, cards, text, images and values or status. Add buttons, sliders or choices when needed |
 | Generate instructions | Review and copy, or move to the chat draft. Nothing is sent automatically |
 | Check received → Refresh | Fetch the Spaces exported by Muse to the relay |
 | Add → Done | Register selected Spaces in the phone and G2 lists |

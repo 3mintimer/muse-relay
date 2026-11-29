@@ -10,5 +10,14 @@
       {"id":"detail","title":"要約の長さ","text":"","control":{"type":"choice","value":"short","options":[{"id":"short","title":"短く"},{"id":"full","title":"詳しく"}]}},
       {"id":"note","title":"メモを追加","text":"話した内容をこのスペースに追加","control":{"type":"microphone"}}
     ]
+  }, {
+    "id": "dashboard",
+    "title": "今日のダッシュボード",
+    "layout": "cards",
+    "items": [
+      {"id":"agenda","title":"今日の予定","text":"• 10:00 打ち合わせ\n• 14:00 図書館"},
+      {"id":"remaining","title":"残りタスク","text":"3件"},
+      {"id":"briefing","title":"今日のメモ","text":"午後は図書館で予約した本を受け取る。"}
+    ]
   }]
 }

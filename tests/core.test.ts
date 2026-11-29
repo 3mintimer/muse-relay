@@ -270,10 +270,24 @@ test('custom HTTP, live captions and Soniox use only the selected server’s cre
   }
 });
 
+test('combined display formats use existing space fields and keep actions optional', async () => {
+  const {spacePrompt} = await import('../src/ui/prompts.ts');
+  const options = {name:'Dashboard', purpose:'Read a briefing'};
+  const dashboard = spacePrompt({...defaults, relay:'gadget', images:false}, {...options, formats:['list','cards','text','image','status'], controls:[]});
+  for (const detail of ['layout:"cards"', 'one line per entry', 'plain-text briefing', 'current value', 'image:{mime,data_base64,name}', 'caption', 'Omit control from every item']) assert.ok(dashboard.includes(detail), detail);
+  assert.doesNotMatch(dashboard, /"type":"|microphone/);
+  const interactive = spacePrompt(defaults, {...options, formats:['list'], controls:['choice']});
+  assert.match(interactive, /layout:"list"/);
+  assert.match(interactive, /"type":"choice"/);
+  assert.doesNotMatch(interactive, /"type":"button"|image_file|microphone/);
+  const gist = spacePrompt({...defaults, relay:'gist'}, {...options, formats:['image'], controls:[]});
+  assert.match(gist, /bundled Gist watcher only exports text and controls/);
+});
+
 test('custom Muse instructions describe the app protocol and leave the integration to the server owner', async () => {
   const {museSetupPrompt, spacePrompt, avatarPrompt, animationPrompt} = await import('../src/ui/prompts.ts');
   const settings = {...defaults, relay:'custom' as const, customRelayUrl:'https://private.example', customRelayToken:'private-token'};
-  for (const prompt of [museSetupPrompt(settings), spacePrompt(settings, {name:'Test',purpose:'Test',layout:'list',controls:[]}),
+  for (const prompt of [museSetupPrompt(settings), spacePrompt(settings, {name:'Test',purpose:'Test',formats:['list'],controls:[]}),
     avatarPrompt(settings), animationPrompt(settings)]) {
     assert.match(prompt, /GET \/v1\/snapshot/);
     assert.doesNotMatch(prompt, /MUSE_TOKEN|ATOM S3|Gadget SDK|private.example|private-token/);
@@ -459,15 +473,14 @@ test('Muse requests follow the selected voice route, keep credentials private an
   const {museSetupPrompt,spacePrompt,avatarPrompt,animationPrompt}=await import('../src/ui/prompts.ts');
   for(const relay of ['gist','gadget'] as const)for(const voice of ['muse','soniox'] as const)for(const sonioxAuth of ['api-key','token-server'] as const){
     const settings={...defaults,relay,voice,sonioxAuth,sonioxApiKey:'DO-NOT-COPY-PERSONAL-KEY',relayUrl:'https://private.example.test',relayToken:'DO-NOT-COPY-RELAY',githubToken:'DO-NOT-COPY-GITHUB',sonioxTokenUrl:'https://private-speech.example.test',speakerFilter:'self' as const};
-    const setup=museSetupPrompt(settings),space=spacePrompt(settings,{name:'Notes',purpose:'Take notes',layout:'list',controls:['microphone']}),avatar=avatarPrompt(settings);
+    const setup=museSetupPrompt(settings),space=spacePrompt(settings,{name:'Notes',purpose:'Read notes',formats:['text'],controls:[]}),avatar=avatarPrompt(settings);
     const motion=animationPrompt(settings);
     assert.match(motion,/16 ordered frames each at 4 fps/);assert.match(motion,/working-at-a-computer/);
     assert.match(motion,relay==='gist'?/muse-relay-motions.json/:/PUT the single record to \/v1\/spaces\/muse_relay_avatar_motion_v1/);
     for(const prompt of [setup,space,avatar,motion])assert.doesNotMatch(prompt,/DO-NOT-COPY|private.example|private-speech.example/);
     assert.match(setup,/Spaces are optional/);assert.doesNotMatch(setup,/Finish with one text reply and one selected space/);
-    assert.match(space,/reply_to/);assert.match(space,/only the wearer/);assert.match(avatar,/do not create, generate or choose a replacement/);
+    assert.match(space,/reply_to/);assert.match(setup,/only the wearer/);assert.doesNotMatch(space,/microphone/i);assert.match(avatar,/do not create, generate or choose a replacement/);
     if(voice==='soniox'){
-      assert.match(space,/do not transcribe it again/);
       if(sonioxAuth==='api-key'){assert.match(setup,/Do not build or require a token server/);assert.doesNotMatch(setup,/Keep the long-term Soniox key on/);}
       else assert.match(setup,/Reuse the selected custom endpoint/);
     } else {
@@ -475,12 +488,10 @@ test('Muse requests follow the selected voice route, keep credentials private an
       if(relay==='gadget'){
         assert.match(setup,/custom relay already transcribes WAV on the server/);
         assert.match(setup,/id equal to the request id/);
-        assert.match(space,/use its configured transcriber/);
         const liveSetup=museSetupPrompt(settings,true);
         assert.match(liveSetup,/relay uses Soniox to return interim captions/);
         assert.match(liveSetup,/Muse receives the final text/);
         assert.doesNotMatch(liveSetup,/DO-NOT-COPY|private.example|private-speech.example|Muse WAV/);
-        assert.match(spacePrompt(settings,{name:'Notes',purpose:'Take notes',layout:'list',controls:['microphone']},true),/final Soniox text/);
       }
     }
   }

@@ -554,7 +554,32 @@ export const japanese = {
   "extend my existing G2Muse setup": "既存のG2Muse設定を拡張",
   "I already use a G2Muse-compatible Gist. Reuse that same Gist for Muse Relay. Do not initialize or replace it. Inspect the existing watcher and ask it to handle Muse Relay's request files; do not launch a second writer. Preserve all old messages, files, voice settings, images, Spaces, and profile data. Use the connection contract below only to extend the existing setup.": "G2Muse互換のGistをすでに使っています。同じGistをMuse Relayでも使えるようにしてください。初期化や置換はしないでください。既存watcherを確認してMuse Relayの依頼ファイルも処理するよう拡張し、2つ目の書き込み処理は起動しないでください。従来のメッセージ・ファイル・音声設定・画像・スペース・プロフィールを保持してください。以下の接続仕様は、既存構成の拡張にだけ使ってください。",
   "Check a new short text request and its matching reply first. Then check the existing audio route: keep the transcript on the original You message and link Muse's reply with reply_to. Do not switch transcription services or require a new avatar. Ask only for the missing settings through secure setup. Cleanup must be limited to confirmed requests and their owned input attachments in one update; leave unknown or unmatched IDs for individual review.": "まず短いテキスト依頼を1件送り、それに対応する返信を確認してください。次に既存の音声経路を確認し、文字起こしは元のYouメッセージへ、Museの返信はreply_toで元の依頼に結び付けてください。文字起こしサービスを変更したり、新しいアバターを要求したりしないでください。不足している設定だけを安全な設定画面で確認してください。整理は完了が確定した依頼と、その依頼に属する入力添付に限り、一度の更新で行います。IDが不明・不一致のものは残して個別確認してください。",
-  "Create voice instructions": "音声の依頼文を作る"
+  "Create voice instructions": "音声の依頼文を作る",
+  "Today’s schedule": "今日の予定",
+  "• 10:00 Meeting\n• 14:00 Library": "• 10:00 打ち合わせ\n• 14:00 図書館",
+  "Remaining tasks": "残りタスク",
+  "Note": "メモ",
+  "Daily dashboard": "今日のダッシュボード",
+  "Meeting point": "待ち合わせ場所",
+  "Show the next event, remaining task count and a short note for today at a glance.": "次の予定、残りのタスク数、今日のメモをひと目で確認する。",
+  "Bring a notebook.": "ノートを持っていく。",
+  "List today’s and tomorrow’s events, with a button to summarize them.": "今日と明日の予定を一覧にし、ボタンで要約する。",
+  "Day": "日付",
+  "Today": "今日",
+  "Tomorrow": "明日",
+  "Schedule summary": "予定の要約",
+  "Choose 5–60 minutes, start a focus session and show the time remaining.": "集中時間を5〜60分で選び、開始と残り時間を表示する。",
+  "Time remaining": "残り時間",
+  "Show a meeting point with a simple map and a short direction.": "待ち合わせ場所を略図と短い道案内で共有する。",
+  "Entrance": "入口",
+  "Turn right at the entrance. Meet at the circle at the end of the path.": "入口から右へ。突き当たりの丸印が集合場所です。",
+  "Choice": "選択肢",
+  "Slider": "スライダー",
+  "Button": "ボタン",
+  "Use this example": "この例を使う",
+  "Space examples": "スペースのサンプル",
+  "Sample JSON": "サンプルのJSON",
+  "Adapt this sample to my data. Keep reading passive. Run an action only when selected, once per request ID.": "この例を自分のデータに合わせてください。閲覧中は操作を実行せず、利用者が選んだ操作だけを依頼IDごとに1回実行してください。"
 };
 
 export const englishAliases = {

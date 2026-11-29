@@ -58,7 +58,7 @@ Secret Gist も URL を知る人は閲覧でき、変更履歴を持ちます。
 | 内容 | 資料 |
 | --- | --- |
 | 初回設定と Muse への依頼 | [設定手順](docs/relay-setup.ja.md)、[方式の比較](docs/relay-comparison.ja.md) |
-| 画面・操作・スペース部品 | [UI](docs/ui.ja.md)、[Spaces](docs/spaces.ja.md) |
+| 画面・操作・スペース部品 | [UI](docs/ui.ja.md)、[Spaces](docs/spaces.ja.md)、[自分用に編集できる4つのサンプル](docs/spaces.ja.md#サンプルを自分用に使う) |
 | 独自中継の入出力 | [プロトコル](docs/protocol.ja.md) |
 | 参考中継 | [Gist watcher](adapters/gist/README.ja.md)、[Node](docs/server.ja.md)、[Cloudflare Worker](server/cloudflare/README.ja.md) |
 | 自宅の対応機器 | [ATOM S3](docs/atoms3.ja.md) |

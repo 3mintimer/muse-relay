@@ -1,0 +1,117 @@
+{
+  "spaces": [
+    {
+      "id": "dashboard",
+      "title": "Daily dashboard",
+      "layout": "cards",
+      "items": [
+        {
+          "id": "agenda",
+          "title": "Today’s schedule",
+          "text": "• 10:00 Meeting\n• 14:00 Library"
+        },
+        {
+          "id": "remaining",
+          "title": "Remaining tasks",
+          "text": "3"
+        },
+        {
+          "id": "note",
+          "title": "Note",
+          "text": "Bring a notebook."
+        }
+      ]
+    },
+    {
+      "id": "schedule",
+      "title": "Today’s schedule",
+      "layout": "list",
+      "items": [
+        {
+          "id": "day",
+          "title": "Day",
+          "text": "",
+          "control": {
+            "type": "choice",
+            "value": "today",
+            "options": [
+              {
+                "id": "today",
+                "title": "Today"
+              },
+              {
+                "id": "tomorrow",
+                "title": "Tomorrow"
+              }
+            ]
+          }
+        },
+        {
+          "id": "agenda",
+          "title": "Today’s schedule",
+          "text": "• 10:00 Meeting\n• 14:00 Library"
+        },
+        {
+          "id": "summary",
+          "title": "Schedule summary",
+          "text": "",
+          "control": {
+            "type": "button",
+            "label": "Summarize"
+          }
+        }
+      ]
+    },
+    {
+      "id": "focus",
+      "title": "Focus timer",
+      "layout": "list",
+      "items": [
+        {
+          "id": "duration",
+          "title": "Focus time",
+          "text": "",
+          "control": {
+            "type": "slider",
+            "min": 5,
+            "max": 60,
+            "step": 5,
+            "value": 25,
+            "unit": "min"
+          }
+        },
+        {
+          "id": "start",
+          "title": "Focus timer",
+          "text": "",
+          "control": {
+            "type": "button",
+            "label": "Start"
+          }
+        },
+        {
+          "id": "remaining",
+          "title": "Time remaining",
+          "text": "25 min"
+        }
+      ]
+    },
+    {
+      "id": "map",
+      "title": "Meeting point",
+      "layout": "cards",
+      "items": [
+        {
+          "id": "entrance",
+          "title": "Entrance",
+          "text": "Turn right at the entrance. Meet at the circle at the end of the path.",
+          "image": {
+            "mime": "image/png",
+            "name": "meeting-point.png",
+            "data_base64": "iVBORw0KGgoAAAANSUhEUgAAAPAAAABgAQAAAAALSMJ8AAAA8klEQVR4nO2V2w2CQBBF704M8W+pwFgCHUgpFmIiBViEpWAHloBWAH/qh2PWTXzwuBCCxhjOBxP25DKzGwjASB8Wqqq5L5kvVwB+VXh2gsIAiHxZ+hIA2MVutSUto/4vPWkSCwWKsG/aDDCafEjbhOpoSXUcsn0jOdNjKTb04XnKtGTHXz3U63xG02HMtNoVTScnqtOc6v2Wbyz52jdmFcBhey8qHdNA9Li8Yzv1tq5b4d7aGgQ9sR3SMpiech1wbVp6p3QOm7/d4YW1VsCzn3H/5BKG7lsrozViMjdMyjUqSLlbs75wfeK6BqlbfDLqn+MG2ulO+acrocUAAAAASUVORK5CYII="
+          }
+        }
+      ]
+    }
+  ]
+}
