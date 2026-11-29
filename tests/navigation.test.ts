@@ -1170,6 +1170,86 @@ test('failed sends keep their cadence and repeated receive errors back off witho
   assert.equal(app.sent.length,2,'only the two explicit send attempts reached the relay');
 });
 
+test('a manual retry reconciles a lost send receipt and repeated intentional text gets a new ID',async t=>{
+  const snapshot=fixture(),app=await appFixture(t,snapshot,true);
+  app.setSend(async()=>{throw new TypeError('receipt lost');});
+  await assert.rejects(app.controller.sendText('same question'));
+  const first=app.sent[0]!;
+  assert.equal(JSON.parse(localStorage.getItem('muse-relay-cache-v1')!).pendingChat.id,first.id);
+  app.setSend(async()=>new Response('{}'));
+  await app.controller.sendText('same question');
+  assert.deepEqual(app.sent[1],first,'missing from history: retry the original packet');
+  await app.controller.sendText('same question');
+  assert.notEqual(app.sent[2]!.id,first.id,'a confirmed send is a new turn next time');
+  app.setSend(async()=>{throw new TypeError('receipt lost');});
+  await assert.rejects(app.controller.sendText('accepted'));
+  const accepted=app.sent.at(-1)!;
+  snapshot.messages.push({id:accepted.id,from:'You',type:'text',text:accepted.text,ts:accepted.created_at});
+  await app.controller.sendText('accepted');
+  assert.equal(app.sent.length,4,'already accepted: no second POST');
+  assert.equal(JSON.parse(localStorage.getItem('muse-relay-cache-v1')!).pendingChat,undefined);
+});
+
+test('a restarted WebView recovers the pending image send without caching image bytes',async t=>{
+  const snapshot=fixture();
+  snapshot.capabilities={images:true,audio:true,spaces:true};
+  const attachment={name:'demo.png',mime:'image/png',data_base64:'c3ludGhldGlj'};
+  let cache='',first:RelayRequest;
+  await t.test('lose the receipt and close the first view',async firstView=>{
+    const app=await appFixture(firstView,snapshot,true);
+    app.setSend(async()=>{throw new TypeError('network');});
+    await assert.rejects(app.controller.sendText('with photo',attachment));
+    first=app.sent[0]!;
+    cache=localStorage.getItem('muse-relay-cache-v1')!;
+    assert.ok(!cache.includes(attachment.data_base64));
+  });
+  await t.test('retry from the recovered cache',async nextView=>{
+    const app=await appFixture(nextView,snapshot,true);
+    localStorage.setItem('muse-relay-cache-v1',cache);
+    await app.controller.reloadSettings();await app.controller.refresh();
+    await app.controller.sendText('with photo',{...attachment});
+    assert.deepEqual(app.sent[0],first);
+  });
+});
+
+test('reply polls receive newer text during a blocked G2 transfer and draw the latest version',async t=>{
+  const snapshot=fixture(),app=await appFixture(t,snapshot,true);
+  await app.controller.sendText('question');
+  const ack=deferred<void>();
+  app.onCleanup(()=>ack.resolve());
+  const rebuild=app.bridge.rebuildPageContainer, upgrade=app.bridge.textContainerUpgrade;
+  app.bridge.rebuildPageContainer=async value=>{await ack.promise;return rebuild(value);};
+  app.bridge.textContainerUpgrade=async value=>{await ack.promise;return upgrade(value);};
+  const answer={id:'slow-display',from:'Muse',reply_to:app.sent[0]!.id,ts:12,type:'text' as const,text:'first'};
+  snapshot.messages.push(answer);
+  t.mock.timers.tick(1000);await settle();
+  const reads=app.requests.length;
+  for(const word of ['second','third','fourth','latest']){
+    answer.text=word;t.mock.timers.tick(1000);await settle();
+    assert.equal(app.controller.state.snapshot.messages.at(-1)?.text,word);
+  }
+  assert.equal(app.requests.length,reads+4);
+  assert.ok(!app.controller.state.readIds.includes(answer.id));
+  ack.resolve();await settle();
+  assert.match(app.text(),/latest/);
+  assert.ok(app.controller.state.readIds.includes(answer.id));
+  assert.ok(!app.frames.some(frame=>/Muse: (second|third|fourth)/.test(frame)));
+});
+
+test('unchanged reply polls skip cache writes but changed text is persisted',async t=>{
+  const snapshot=fixture(),app=await appFixture(t,snapshot,true);
+  await app.controller.sendText('cache test');
+  t.mock.timers.tick(500);await settle();
+  const writes=t.mock.method(localStorage,'setItem');
+  const cacheWrites=()=>writes.mock.calls.filter(call=>call.arguments[0]==='muse-relay-cache-v1');
+  for(let i=0;i<20;i++){t.mock.timers.tick(500);await settle();}
+  assert.equal(cacheWrites().length,0);
+  snapshot.messages[0]!.text='changed history';
+  t.mock.timers.tick(1000);await settle();t.mock.timers.tick(500);await settle();
+  assert.equal(cacheWrites().length,1);
+  assert.ok(JSON.parse(cacheWrites()[0]!.arguments[1]!).snapshot.messages.some((m:{text:string})=>m.text==='changed history'));
+});
+
 test('a dropped read during a chat recovers the matching reply after two seconds', async t => {
   const snapshot=fixture(),app=await appFixture(t,snapshot,true);
   await app.controller.sendText('recover this answer');

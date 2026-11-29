@@ -13,7 +13,7 @@ import { glassSettings, type GlassSettingKey } from './glass-settings';
 import { excerpt, G2_TEXT_LIMIT, paginate, wrapLines } from './glass-text';
 import { base64, hasAudiblePcm, resizeImage, wav } from './media';
 import { RelayVoiceSession, SonioxStream } from './soniox';
-import { LOCAL_STATE_KEY, StateStorage, type PendingSuggestion, type SavedState } from './persistence';
+import { LOCAL_STATE_KEY, StateStorage, type PendingSuggestion, type PendingChat, type SavedState } from './persistence';
 import { resolveLocale, translate } from './i18n';
 import { ChatLocationCache, hideEchoedLocation } from './location';
 import { HeadRaise, headPitch } from './head-wake';
@@ -22,6 +22,7 @@ import { matchesSpaceAction, sliderValue } from '../../protocol/space-controls.m
 import { chatEntries, chatExchange, unreadMessageIds, chatText, displayableMuseReply, type SentChat } from './chat';
 
 const HEAD_END_GRACE_MS = 1000;
+const CHAT_RETRY_SECONDS = 15 * 60;
 
 type GlassPage={body:string;footer:string;image?:boolean};
 interface ReplyChoices {
@@ -100,7 +101,7 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
   const spaceLayouts=new Map<string,'list'|'cards'>();
   type ControlTarget={spaceId:string;itemId:string;title:string;control:SpaceControl};
   let spaceEditor:{target:ControlTarget;value?:number|string}|undefined,recordingSpace:ControlTarget|undefined;
-  let readJob:Promise<void>|undefined,contextualOpen=false,pendingMenuAction:(()=>Promise<void>)|undefined;
+  let readJob:Promise<{display?:Promise<void>}|undefined>|undefined,contextualOpen=false,pendingMenuAction:(()=>Promise<void>)|undefined;
   let feedback:{kind:'busy'|'done'|'error';body:string;retry?:()=>Promise<void>;back?:()=>Promise<void>;page?:number}|undefined;
   let actionSerial=0,renderSerial=0,voiceStatus='',recordingMode:'hold'|'toggle'|'head'='toggle';
   let capture:Uint8Array[]=[],captureBytes=0,voiceBusy=false,voiceSending=false,recordingTimeout:ReturnType<typeof setTimeout>;
@@ -134,12 +135,13 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
   const awaitingReplies=new Map<string,Set<string>>();
   let autoHiddenReplies=new Set<string>();
   let drawingChatFrame: number | undefined;
-  let lastChatPage: {frame: number; key: string; inlineImage?: string; ready: Promise<void>} | undefined;
+  let lastChatPage: {frame: number; textOnly: boolean; key: string; inlineImage?: string; ready: Promise<void>} | undefined;
   let menuActions:Array<()=>Promise<void>>=[];
   let displayTimer:ReturnType<typeof setTimeout>|undefined,displayDeadline=0;
   let followingChat:(SentChat & {targetId:string; animated?:boolean})|undefined;
   let openChoices: ReplyChoices | undefined;
   let displayedChoices: {choices: ReplyChoices; list: boolean; language:Settings['language']} | undefined;
+  let pendingChat: PendingChat | undefined;
   let pendingSuggestion: PendingSuggestion | undefined;
   let usedAnswer: string | undefined;
   let homeClockTimer:ReturnType<typeof setTimeout>|undefined;
@@ -472,14 +474,14 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
   const serializable=():SavedState=>({settings:state.settings,snapshot:{messages:state.snapshot.messages.slice(-50).map(({image,reply_suggestions,...m})=>m),
     spaces:state.snapshot.spaces.map(s=>({...s,items:s.items.map(({image,...i})=>i)})),
     ...(state.snapshot.profile?{profile:{...state.snapshot.profile,avatar:undefined}}:{})},
-    readIds:state.readIds.slice(-300),hiddenIds:state.hiddenIds.slice(-300),selectedSpaceIds:state.selectedSpaceIds,pendingSuggestion});
+    readIds:state.readIds.slice(-300),hiddenIds:state.hiddenIds.slice(-300),selectedSpaceIds:state.selectedSpaceIds,pendingSuggestion,pendingChat});
   async function save(explicit=false){
     clearTimeout(saveTimer);
     if(savingSettings){saveAfterSettings=saveAfterSettings||explicit;return;}
     if(!persistenceReady||state.persistence==='loading')return;
     const mode=await storage.save(serializable(),explicit);
     if(mode&&state.persistence!==mode){state.persistence=mode;emit();}
-    try{localStorage.setItem('muse-relay-theme',state.settings.theme);}catch{/* Cosmetic preference only. */}
+    try{if(localStorage.getItem('muse-relay-theme')!==state.settings.theme)localStorage.setItem('muse-relay-theme',state.settings.theme);}catch{/* Cosmetic preference only. */}
   }
   function saveSoon(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>fire(save()),500);}
   async function loadSettings(){
@@ -491,6 +493,7 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
     state.persistence='loading';state.settingsLoadFailed=false;clearTimeout(poll);clearTimeout(saveTimer);emit();
     const result=await storage.load();
     if(generation!==settingsGeneration||result.stale)return;
+    pendingChat=result.value?.pendingChat;
     pendingSuggestion=result.value?.pendingSuggestion;
     if(result.value){
       const saved=result.value;state.settings=saved.settings;state.snapshot=saved.snapshot;
@@ -537,7 +540,7 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
         :nativeHost?text('端末の接続情報を削除しました。Even側の削除は未確認です。','Device connection details removed. Removal in Even is not confirmed.')
           :text('このブラウザーの接続情報を削除しました。','Connection details removed from this browser.')):savedNotice(state.persistence);
       if (resetHistory) {
-        localSent.length = 0; deliveryNotice = undefined; lastChatPage = undefined;
+        pendingChat = undefined; localSent.length = 0; deliveryNotice = undefined; lastChatPage = undefined;
         openChoices = undefined; displayedChoices = undefined; pendingSuggestion = undefined; usedAnswer = undefined;
         state.selectedMessageId = undefined; state.spaceAction = undefined; state.lastSync = undefined;
         spaceId = ''; spaceItemId = ''; spaceLayouts.clear(); spaceEditor = undefined;
@@ -631,7 +634,7 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
     drawingChatFrame=visibleChat?frame:undefined;
     if(visibleChat)syncDisplayTimers();
     const ready=drawFrame(frame,view);
-    if(view)lastChatPage={frame,key,inlineImage,ready};
+    if(view)lastChatPage={frame,textOnly:!view.photo&&!view.working,key,inlineImage,ready};
     return ready;
   }
 
@@ -873,7 +876,7 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
   async function sendPreset(slot:number, fromHome=false) {
     const value = state.settings.savedPrompts[slot];
     if (!value || state.busy || state.recording || voiceBusy) return;
-    const sent = await send(request(value), false);
+    const sent = await send(request(value), false, 'preset');
     await returnToSentChat(sent, fromHome && screen === 'home');
   }
   async function showMenu(){
@@ -907,7 +910,22 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
       const job = readSnapshot().finally(() => { if (readJob === job) readJob = undefined; });
       readJob = job;
     }
-    if(explicit)await readJob;else await readJob.catch(()=>{});
+    if(explicit)await (await readJob)?.display;
+    else await readJob.catch(()=>{});
+  }
+  let queuedChatRender:{frame:number;ready:Promise<void>}|undefined;
+  function renderSnapshot() {
+    const drawing=lastChatPage;
+    if(!drawing?.textOnly || drawingChatFrame!==drawing.frame)return act(render);
+    if(queuedChatRender?.frame===drawing.frame)return queuedChatRender.ready;
+    // Collapse partial replies received during one transfer. Navigation and sleep
+    // invalidate its frame; only the still-visible page may draw the latest state.
+    const ready=drawing.ready.then(async()=>{
+      if(active && !disposed && screen==='message' && drawing.frame===renderSerial &&
+        !state.displaySleeping && !contextualOpen && !state.recording && !voiceBusy && !feedback)await act(render);
+    }).finally(()=>{if(queuedChatRender?.frame===drawing.frame)queuedChatRender=undefined;});
+    queuedChatRender={frame:drawing.frame,ready};
+    return ready;
   }
   async function readSnapshot(){
     const current=relay!,signal=foregroundAbort.signal;
@@ -971,22 +989,25 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
       const wakeReply=wakeReplies.filter(m=>!followingChat||m.reply_to===followingChat.id).at(-1);
       const newMessages=before?snap.messages.filter(m=>!before.has(m.id)&&m.from!=='You'):[];
       const latest=screen==='message' ? followedMessage() : undefined;
+      let display:Promise<void>|undefined;
       if(wakeReply){
         if(followingChat && wakeReply.reply_to===followingChat.id)followingChat.targetId=wakeReply.id;
-        await wakeForReply(wakeReply);
+        display=wakeForReply(wakeReply);
       }else if(latest && followingChat && latest.id!==followingChat.targetId && !state.recording&&!voiceBusy&&!feedback){
         followingChat.targetId=latest.id;state.selectedMessageId=latest.id;page=0;
-        if(!state.displaySleeping&&!contextualOpen)await act(()=>openMessage(latest.id,false));
+        if(!state.displaySleeping&&!contextualOpen)display=act(()=>openMessage(latest.id,false));
       }else if(!state.displaySleeping&&newMessages.length&&!state.recording&&!voiceBusy&&!contextualOpen&&screen==='home'&&!feedback){
-        await act(()=>openMessage(newMessages.at(-1)!.id,false));
+        display=act(()=>openMessage(newMessages.at(-1)!.id,false));
       }else if(!state.displaySleeping&&['message','space','spaces','space-list','space-control'].includes(screen)&&!feedback){
         if(screen==='message'&&!visible().some(m=>m.id===state.selectedMessageId))state.selectedMessageId=visible().at(-1)?.id;
         // Relay success remains a relay success even if local image/G2 rendering fails.
-        await act(render);
+        display=renderSnapshot();
       }
+      display=display?.catch(error);
       syncMotions();
       if(homeClockVisible()&&previousAvatarKey!==avatarKey())fire(render());
       emit();saveSoon();armPoll();
+      return {display};
     }catch(e){
       if(signal.aborted)return;
       state.connected=false;error(e);
@@ -1001,7 +1022,7 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
     const turn=chatExchange(messages,sent.id,{...chatOptions(),following:sent});
     if(turn?.reply){state.notice='';deliveryNotice=undefined;}
   }
-  async function send(request:RelayRequest, shareLocation=true){
+  async function send(request:RelayRequest, shareLocation=true, source?:PendingChat['source']){
     if(!relay)throw new Error('Relay token');
     if(state.busy)throw new Error('Busy');
     if(request.image&&state.settings.relay!=='gist'&&state.snapshot.capabilities?.images!==true)throw new Error('Image sending unavailable');
@@ -1013,9 +1034,35 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
     const priorTurn=state.settings.relay==='gist'?visible().filter(m=>m.from!=='Relay'&&!m.id.startsWith('status_')).at(-1):undefined;
     const needsReplyId=priorTurn?.from==='You';
     state.busy=true;state.error='';emit();
-    const location = shareLocation && request.kind === 'chat' && state.settings.shareLocation ? locationCache.current() : undefined;
-    try{await relay.send(location ? {...request, location} : request,foregroundAbort.signal);
+    let location = shareLocation && request.kind === 'chat' && state.settings.shareLocation ? locationCache.current() : undefined;
+    const signal=foregroundAbort.signal;
+    try{
+      let alreadyAccepted=false;
+      if(source && state.settings.relay!=='gist') {
+        // Only remember metadata. The user supplies the attachment again on retry.
+        const image=request.image;
+        const digest=image ? new Uint8Array(await crypto.subtle.digest('SHA-256',
+          new TextEncoder().encode(JSON.stringify([image.mime,image.name,image.data_base64])))) : undefined;
+        const imageDigest=digest && Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('');
+        signal.throwIfAborted();
+        const prior=pendingChat;
+        if(prior && prior.source===source && prior.text===request.text && prior.imageDigest===imageDigest) {
+          const snapshot=await current.read(signal);
+          signal.throwIfAborted();
+          alreadyAccepted=snapshot.messages.some(row=>row.from==='You' && row.id===prior.id);
+          if(alreadyAccepted || Date.now()/1000-prior.created_at < CHAT_RETRY_SECONDS) {
+            request={...request,id:prior.id,created_at:prior.created_at,suggestion_mode:prior.suggestion_mode};
+            location=state.settings.shareLocation ? prior.location : undefined;
+          }
+        }
+        pendingChat={source,id:request.id,created_at:request.created_at,text:request.text,imageDigest,
+          suggestion_mode:request.suggestion_mode,location};
+        fire(save());
+      }
+      signal.throwIfAborted();
+      if(!alreadyAccepted)await current.send(location ? {...request, location} : request,signal);
       if (current !== relay) return;
+      if (source && pendingChat?.id===request.id) pendingChat=undefined;
       if (request.kind === 'chat') pendingSuggestion = undefined;
       const sent:Message={id:request.id,from:'You',type:request.audio?'voice-note':request.image?'image':'text',text:request.text,ts:request.created_at,
         ...(location ? {sentLocation:location} : {}), ...(request.image?{image:request.image}:{})};
@@ -1030,7 +1077,8 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
       const turn={id:request.id,previousIds:beforeIds,needsReplyId};
       state.notice=text('中継へ送信しました。Muse の応答を待っています。','Sent to relay. Waiting for Muse.');
       deliveryNotice=chatRequest?{sent:turn,message:state.notice}:undefined;
-      clearAnsweredNotice(state.snapshot.messages);emit();saveSoon();
+      clearAnsweredNotice(state.snapshot.messages);emit();
+      if(source && state.settings.relay!=='gist')fire(save());else saveSoon();
       if(state.settings.relay!=='gist')armPoll();else armPoll(2000);
       return turn;
     }finally{state.busy=false;emit();}
@@ -1432,7 +1480,7 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
     sendSavedPrompt:slot=>guarded(()=>sendPreset(slot)),
     checkUsage,
     async sendText(value,image){await guarded(async()=>{const textValue=value.trim();if(!textValue&&!image)return;
-      if(textValue.length>10000)throw new Error('Message too long');const req=request(textValue);if(image)req.image=image;await returnToSentChat(await send(req));});},
+      if(textValue.length>10000)throw new Error('Message too long');const req=request(textValue);if(image)req.image=image;await returnToSentChat(await send(req,true,'composer'));});},
     toggleRecording:()=>guarded(()=>state.recording?stopRecording(false):startRecording()),
     cancelRecording:()=>guarded(()=>stopRecording(true)),
     async importMotion(kind,files){
