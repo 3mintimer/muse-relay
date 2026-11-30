@@ -214,7 +214,12 @@ for (const [mode, theme] of [['gadget', 'dark'], ['custom', 'light'], ['custom',
     await swipeToControl(touch, token);
 
     const save = page.getByRole('button', { name: 'Save settings', exact: true });
-    const { x, y } = await swipeToControl(touch, save);
+    const { x, y, reachable } = await save.evaluate(button => {
+      const r = button.getBoundingClientRect();
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      return { x, y, reachable: r.bottom <= visualViewport.height && button.contains(document.elementFromPoint(x, y)) };
+    });
+    assert.ok(reachable, 'Save stays above navigation while the keyboard is open');
     await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
     const response = page.waitForResponse(res => new URL(res.url()).pathname === '/v1/snapshot');
     poll.resolve({ messages: [], spaces: [] });
@@ -228,6 +233,29 @@ for (const [mode, theme] of [['gadget', 'dark'], ['custom', 'light'], ['custom',
     assert.equal(await page.getByLabel('Theme', { exact: true }).inputValue(), theme);
   });
 }
+
+test('recording target follows the G2 microphone and survives a settings save', async t => {
+  const {page} = await openPhone(t, undefined, {speakerFilter:'other'});
+  const open = async () => {
+    await page.getByRole('button', {name:'Settings', exact:true}).tap();
+    await page.locator('[data-group="voice"] > summary').tap();
+  };
+  await open();
+  const target = page.getByLabel('Record voices', {exact:true});
+  assert.deepEqual(await target.locator('option').allTextContents(), ['Me + unclassified','Only me','All voices']);
+  assert.equal(await target.inputValue(), 'self-plus');
+  await target.selectOption('self');
+  const mic = page.getByLabel('Microphone', {exact:true});
+  await mic.selectOption('phone');
+  assert.equal(await target.count(), 0);
+  await mic.selectOption('glasses');
+  assert.equal(await target.inputValue(), 'self');
+  await page.getByRole('button', {name:'Save settings', exact:true}).tap();
+  await page.getByText('Settings saved in this browser.', {exact:true}).waitFor();
+  await page.reload();
+  await open();
+  assert.equal(await target.inputValue(), 'self');
+});
 
 test('custom setup checks the snapshot and exchanges chat over an anonymous HTTP subpath', { timeout: 45_000 }, async t => {
   const calls = [];

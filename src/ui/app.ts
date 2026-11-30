@@ -362,8 +362,33 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
     details.open = originHelpOpen; details.addEventListener('toggle', () => { originHelpOpen = details.open; });
     return details;
   }
+  function recordingTargets(): [Settings['speakerFilter'], string][] {
+    return [
+      ['self-plus', t('自分＋判定不明', 'Me + unclassified')],
+      ['self', t('自分のみ', 'Only me')],
+      ['all', t('すべての声', 'All voices')],
+    ];
+  }
+
+  function microphoneOptions() {
+    const card = el('div', 'even-card', select('mic', t('マイク', 'Microphone'), [
+      ['glasses', t('G2 グラス', 'G2 glasses')], ['phone', t('スマートフォン', 'Phone')],
+    ]));
+    if (draft.mic === 'glasses') {
+      const target = select('speakerFilter', t('録音対象', 'Record voices'), recordingTargets());
+      target.classList.add('speaker-filter-row');
+      card.append(target);
+    }
+    const help = draft.mic === 'phone' || draft.speakerFilter === 'all'
+      ? t('周囲の声も録音します。', 'Nearby voices are included.')
+      : draft.speakerFilter === 'self'
+        ? t('G2 が自分の声と判定した部分だけ録音します。', 'Records only speech G2 identifies as yours.')
+        : t('声の取りこぼしを減らすため、話者を判定できなかった音声も録音します。周囲の声が入ることがあります。', 'Includes speech G2 cannot identify, so fewer words are lost. Nearby voices may be included.');
+    card.append(el('div', 'speaker-filter-hint', small(help)));
+    return card;
+  }
   function voiceOptions() {
-    const card = el('div', '');
+    const card = el('div', 'voice-options', microphoneOptions());
     const title = t('文字起こし先', 'Transcription service');
     const live = relayLiveVoice();
     const heading = el('h3', 'section-title', title); heading.id = 'voice-service';
@@ -373,7 +398,7 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
       el('dt', '', voiceTitle('muse')), el('dd', '', live
         ? t('録音中の音声を HTTPS 中継が文字起こしし、G2とスマホに字幕を表示します。Muse には確定した文字を送ります。', 'Your HTTPS relay transcribes audio as you speak and shows captions on G2 and your phone. Muse receives the final text.')
         : t('録音中の音声は中継に送りません。送信した音声の文字起こしが中継先から返ると、チャットに表示します。', 'Audio is not streamed to the relay while you speak. If the relay returns a transcript of your audio message, it appears in chat.')))));
-    for (const mode of ['soniox', 'muse'] as const) {
+    for (const mode of ['muse', 'soniox'] as const) {
       const input = el('input', 'even-radio'); input.type = 'radio'; input.name = 'voice'; input.value = mode; input.checked = draft.voice === mode;
       focusKey(input, `voice-${mode}`);
       input.addEventListener('change', () => { changed('voice', mode); render(); });
@@ -384,20 +409,8 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
         el('span', 'choice-copy', el('strong', '', voiceTitle(mode)), el('span', '', detail)), input));
     }
     card.append(choices);
-    const options = el('div', 'even-card');
-    if (draft.voice === 'soniox') options.append(sonioxSettings());
-    options.append(select('mic', t('マイク', 'Microphone'), [['glasses', t('G2 グラス', 'G2 glasses')], ['phone', t('スマートフォン', 'Phone')]]));
-    if (draft.mic === 'glasses') {
-      const speakers = select('speakerFilter', t('録音対象', 'Record voices'), [
-        ['all', t('すべて（そのまま）', 'All (unchanged)')], ['self', t('自分のみ', 'Only me')], ['other', t('他の人のみ', 'Only others')],
-      ]);
-      speakers.classList.add('speaker-filter-row'); options.append(withHint(speakers, t('録音対象', 'Record voices'), t('判定不明の音声は除外します。', 'Unclassified audio is excluded.')));
-    } else {
-      options.append(el('div', 'even-row speaker-filter-row', el('span', 'even-row-label', t('録音対象', 'Record voices')), el('span', 'speaker-filter-value', t('すべて（そのまま）', 'All (unchanged)'))),
-        hint(t('録音対象', 'Record voices'), t('話者の選択はG2マイクで利用できます。', 'Speaker selection is available with the G2 microphone.')));
-    }
-    options.append(withHint(toggle(t('画像を使用', 'Enable images'), draft.images, value => { changed('images', value); if (!value) attachment = undefined; render(); }), t('画像を使用', 'Enable images'), t('Museからの画像をG2にも表示します。送信は中継側の対応時のみ利用できます。', 'Display images from Muse on G2 too. Sending images requires relay support.')));
-    card.append(options);
+    if (draft.voice === 'soniox') card.append(el('div', 'even-card', sonioxSettings()));
+    card.append(el('div', 'even-card', withHint(toggle(t('画像を使用', 'Enable images'), draft.images, value => { changed('images', value); if (!value) attachment = undefined; render(); }), t('画像を使用', 'Enable images'), t('Museからの画像をG2にも表示します。送信は中継側の対応時のみ利用できます。', 'Display images from Muse on G2 too. Sending images requires relay support.'))));
     return card;
   }
   function voiceReadiness(settings = draft) {
@@ -1053,13 +1066,17 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
     const content = el('div', 'settings-content', el('h2', 'page-title', t('設定', 'Settings')));
     const storage = controller.state.persistence;
     content.append(small(storage === 'native' ? t('保存先: Evenアプリ', 'Storage: Even app') : storage === 'local' ? t('保存先: この端末のバックアップ', 'Storage: device backup') : t('設定の保存先を確認できません', 'Settings storage is unavailable')));
-    content.append(settingsGroup('connection', t('接続', 'Connection'), relayName(draft.relay), relayChoice(), credentials(), checkButton(), checkSummary(), promptPanel()));
+    const micSummary = draft.mic === 'phone' ? t('スマートフォン', 'Phone')
+      : 'G2 · ' + recordingTargets().find(([value]) => value === draft.speakerFilter)![1];
+    content.append(settingsGroup('voice', t('音声と画像', 'Voice & images'), micSummary, voiceOptions()));
+    content.append(settingsGroup('connection', t('接続', 'Connection'), relayName(draft.relay), relayChoice(), credentials(), checkButton(), checkSummary(), promptPanel(), el('div', 'even-card',
+      select('pollSeconds', t('通常の受信間隔', 'Normal receive interval'), [[5, t('5 秒', '5 seconds')], [15, t('15 秒', '15 seconds')], [30, t('30 秒', '30 seconds')], [60, t('60 秒', '60 seconds')]]),
+      draft.relay!=='gist'?el('div','even-row',el('span','even-row-label',t('送信後の受信間隔', 'Receive interval after sending')),el('span','muted',t('自動で1秒', '1 second automatically'))):null)));
     content.append(settingsGroup('location', t('現在地', 'Location'), draft.shareLocation ? t('オン', 'On') : t('オフ', 'Off'),
       toggle(t('現在地を中継先と共有', 'Share location with relay'), draft.shareLocation, value => { changed('shareLocation', value); render(); },
         t('メッセージはすぐに送信します。5分以内に取得した座標が Muse のチャットに表示されることがあります。', 'Chat sends immediately. Coordinates from the last five minutes can appear in your Muse conversation.')),
       ...(draft.shareLocation ? [select('locationIntervalMinutes', t('位置の取得間隔', 'Location update interval'),
         ([1, 3, 5] as const).map(minutes => [minutes, t('{minutes} 分', '{minutes} min', { minutes })]))] : [])));
-    content.append(settingsGroup('voice', t('音声と画像', 'Voice & images'), draft.voice === 'soniox' ? 'Soniox' : t('中継先', 'Relay'), voiceOptions()));
     const chatLayout = select('chatLayout', t('チャット表示', 'Chat display'), [['exchange', t('入力と回答', 'Input & reply')], ['single', t('1件ずつ', 'One message at a time')]]);
     chatLayout.classList.add('chat-layout-row');
     const suggestions = select('suggestionMode', t('返信候補', 'Reply suggestions'), [
@@ -1071,15 +1088,25 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
       ...(draft.suggestionMode !== 'off' && controller.state.connected && signature() === signature(controller.state.settings) &&
         !controller.state.snapshot.capabilities?.reply_suggestions ?
         [small(t('この中継は返信候補に未対応です。', 'This relay does not support reply suggestions.'))] : []),
-      select('autoHideSeconds', t('自動で非表示', 'Auto-hide display'), [0, 5, 10, 15, 20, 25, 30].map(seconds => [seconds, seconds ? t('{seconds} 秒', '{seconds} seconds', { seconds }) : t('オフ', 'Off')]), () => { if (!draft.autoHideSeconds) changed('headWake', false); }),
       toggle(t('送信後にチャットへ戻る', 'Return to chat after sending'), draft.returnToChatAfterSend, value => { changed('returnToChatAfterSend', value); render(); }, t('チャット送信のみ', 'Chat messages only')),
+      select('autoHideSeconds', t('自動で非表示', 'Auto-hide display'), [0, 5, 10, 15, 20, 25, 30].map(seconds => [seconds, seconds ? t('{seconds} 秒', '{seconds} seconds', { seconds }) : t('オフ', 'Off')]), () => { if (!draft.autoHideSeconds) changed('headWake', false); }),
       button(t('復帰操作を試す', 'Try restoring the display'), () => { tutorial = true; tutorialMode = 'chat'; tutorialStep = 4; tutorialDemo = false; render(); }, { secondary: true, icon: 'help', className: 'full-width' }))));
-    content.append(avatarSettings(), headWakeSettings());
-    content.append(settingsGroup('display', t('表示', 'Display'), draft.language === 'system' ? t('端末に合わせる', 'Follow phone') : languageOptions().find(([id]) => id === draft.language)![1], el('div', 'even-card',
+    content.append(headWakeSettings(), avatarSettings());
+    content.append(settingsGroup('display', t('テーマと言語', 'Theme & language'), draft.language === 'system' ? t('端末に合わせる', 'Follow phone') : languageOptions().find(([id]) => id === draft.language)![1], el('div', 'even-card',
       select('theme', t('テーマ', 'Theme'), [['system', t('システム', 'System')], ['light', t('ライト', 'Light')], ['dark', t('ダーク', 'Dark')]], theme),
-      select('language', t('表示言語', 'Language'), languageOptions()),
-      select('pollSeconds', t('通常の受信間隔', 'Normal receive interval'), [[5, t('5 秒', '5 seconds')], [15, t('15 秒', '15 seconds')], [30, t('30 秒', '30 seconds')], [60, t('60 秒', '60 seconds')]]),
-      draft.relay!=='gist'?el('div','even-row',el('span','even-row-label',t('送信後の受信間隔', 'Receive interval after sending')),el('span','muted',t('自動で1秒', '1 second automatically'))):null)));
+      select('language', t('表示言語', 'Language'), languageOptions()))));
+    content.append(settingsGroup('controls', t('使い方', 'Controls'), t('ガイド・操作練習', 'Guides & practice'), el('div', 'even-card',
+      el('div', 'guide-links',
+        guideLink(t('セットアップガイド', 'Setup guide'), 'setup'),
+        guideLink(t('中継の作り方', 'Build a relay'), 'relay'),
+        guideLink(t('要望・不具合を送る', 'Send feedback'), 'feedback')),
+      button(t('グラス操作を試す', 'Try the glasses controls'), () => { tutorial = true; tutorialMode = 'chat'; tutorialStep = 0; tutorialDemo = false; render(); }, { secondary: true, icon: 'help', className: 'full-width' }),
+      button(t('スペース操作を試す', 'Try the space controls'), () => { tutorial = true; tutorialMode = 'spaces'; tutorialStep = 0; tutorialDemo = false; render(); }, { secondary: true, icon: 'spaces', className: 'full-width' }),
+      button(t('接続ウィザードを開く', 'Open setup wizard'), () => { wizard = true; step = 0; render(); }, { secondary: true, icon: 'network', className: 'full-width' }))));
+    content.append(button(t('保存した接続情報を削除', 'Remove saved connection details'), () => { confirmForget = true; render(); }, { secondary: true, className: 'danger-button full-width' }));
+    return content;
+  }
+  function settingsSaveBar() {
     const dirty = settingsDirty();
     const save = button(working && feedbackLocation === 'save' ? t('保存中…', 'Saving…') : t('設定を保存', 'Save settings'), () => {
       if (needsConnectionCheck()) {
@@ -1094,17 +1121,7 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
         uiNotice = controller.state.notice;
       }, 'save');
     }, { disabled: !editable(), highlighted: dirty, icon: 'check', className: 'full-width' });
-    content.append(el('div', 'settings-save', save, notifications('save'), dirty ? el('p', 'unsaved-status', t('未保存の変更', 'Unsaved changes')) : null));
-    content.append(settingsGroup('controls', t('使い方', 'Controls'), t('ガイド・操作練習', 'Guides & practice'), el('div', 'even-card',
-      el('div', 'guide-links',
-        guideLink(t('セットアップガイド', 'Setup guide'), 'setup'),
-        guideLink(t('中継の作り方', 'Build a relay'), 'relay'),
-        guideLink(t('要望・不具合を送る', 'Send feedback'), 'feedback')),
-      button(t('グラス操作を試す', 'Try the glasses controls'), () => { tutorial = true; tutorialMode = 'chat'; tutorialStep = 0; tutorialDemo = false; render(); }, { secondary: true, icon: 'help', className: 'full-width' }),
-      button(t('スペース操作を試す', 'Try the space controls'), () => { tutorial = true; tutorialMode = 'spaces'; tutorialStep = 0; tutorialDemo = false; render(); }, { secondary: true, icon: 'spaces', className: 'full-width' }),
-      button(t('接続ウィザードを開く', 'Open setup wizard'), () => { wizard = true; step = 0; render(); }, { secondary: true, icon: 'network', className: 'full-width' }))));
-    content.append(button(t('保存した接続情報を削除', 'Remove saved connection details'), () => { confirmForget = true; render(); }, { secondary: true, className: 'danger-button full-width' }));
-    return content;
+    return el('div', 'settings-save', notifications('save'), save);
   }
   function shortcutsContent() {
     const title = t('固定プロンプト','Saved prompts');
@@ -1304,6 +1321,8 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
       ? preserveFocusedField(currentContent, content, focused, nextField) : false;
     if (!preserved) scrollArea.replaceChildren(content);
     shell.querySelector('nav')?.remove();
+    shell.querySelector('.settings-save')?.remove();
+    if (nav && view === 'settings') shell.append(settingsSaveBar());
     if (nav) shell.append(nav);
     oldDialog?.remove();
     if (dialog) { shell.append(dialog); dialog.showModal(); }

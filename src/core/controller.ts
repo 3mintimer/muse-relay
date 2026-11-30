@@ -1229,7 +1229,9 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
     const pcm = audio.audioPcm.subarray(0, limit - captureBytes);
     const filter=state.settings.mic==='glasses'?state.settings.speakerFilter:'all';
     const classified=audio.source!==AudioInputSource.Phone&&(audio.speakerRole===AudioSpeakerRole.Self||audio.speakerRole===AudioSpeakerRole.Other);
-    const selected=filter==='all'||(classified&&audio.speakerRole===filter);
+    const selected = filter === 'all' || (audio.source !== AudioInputSource.Phone && (
+      audio.speakerRole === AudioSpeakerRole.Self || (filter === 'self-plus' && !classified)
+    ));
     if (headEndTimer !== undefined && selected && hasAudiblePcm(pcm)) lastAudibleFrameAt = Date.now();
     if(classified)classifiedAudioBytes+=pcm.length;
     if(selected)selectedAudioBytes+=pcm.length;
@@ -1315,7 +1317,7 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
         stream?.cancel();
         state.notice=state.settings.mic==='glasses'&&state.settings.speakerFilter!=='all'&&captureBytes>=19200
           ?classifiedAudioBytes===0
-            ?text('話者を判定できませんでした\n録音対象を「すべて」に変更してください','Unable to classify voices\nSelect all voices in Settings')
+            ?text('話者を判定できませんでした\n録音対象を「自分＋判定不明」に変更してください','Unable to classify voices\nChoose Me + unclassified in Settings')
             :text('選んだ話者の音声が不足しています\nもう少し長く話してください','Not enough audio from the selected speaker\nSpeak for longer')
           :text('もう少し長く話してください','Speak for at least 0.6 seconds');
         feedback={kind:'done',body:state.notice};return;

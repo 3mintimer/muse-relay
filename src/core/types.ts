@@ -21,7 +21,7 @@ export interface Settings {
   sonioxGatewayToken: string;
   voice: VoiceMode;
   mic: 'glasses' | 'phone';
-  speakerFilter: 'all' | 'self' | 'other';
+  speakerFilter: 'self-plus' | 'self' | 'all';
   theme: Theme;
   language: Language;
   pollSeconds: number;

@@ -42,6 +42,7 @@ A Secret Gist is readable by anyone who knows its URL and retains revision histo
 | Feature | Behavior |
 | --- | --- |
 | Chat | Send text or voice and read replies on G2 and your phone |
+| G2 microphone (Beta 0.4.5) | If words drop out, select Me + unclassified. [Recording targets](docs/ui.md#recording-speakers) |
 | Transcription | Choose relay-side processing of a voice file, or send audio directly to Soniox for captions during recording |
 | Images | Off by default; enable them in settings. Image input through the reference Gadget is disabled by default |
 | Spaces | Prepare a request for Muse to create a Space, receive its export, and add it. Display lists, cards, and declared controls |

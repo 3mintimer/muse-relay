@@ -24,6 +24,8 @@ Choose a method → ask Muse to set it up → enter and save your connection.
 
 Voice uses the mode and microphone saved in **Settings → Voice & images**. Relay-side transcription appears only if returned. **Connected / Device online** alone does not verify a Muse reply.
 
+In Beta 0.4.5, if words are missing, open **Settings → Voice & images → Microphone**, select **G2 glasses**, then **Record voices → Me + unclassified → Save settings**. Nearby voices may be included. Send a short phrase in Chat and check the transcript and reply.
+
 A custom relay needs only its HTTPS base URL. Enter the phone token and hosting key if your server requires them. Allow the origin shown in the app and supply your own connection to Muse. [Minimal requests, acknowledgements and replies](protocol.md#custom-relay)
 
 <a id="reply-suggestions-upgrade"></a>
@@ -135,8 +137,8 @@ If you cannot copy from the app, replace the current-settings placeholders below
 Implement a Gist relay for Muse Relay in my environment.
 Keep the distributed EvenHub app unchanged and implement the Gist input/output in the attached docs/protocol.md.
 The bundled adapters/gist is an optional reference. You may implement the same contract yourself.
-Current settings: voice=<Muse or Soniox>, microphone=<G2 or phone>, recorded speakers=<all/me/others>, images=<off or on>, Soniox authentication=<API key input/temporary-key server>.
-G2 speaker selection silences excluded and unknown audio in the app. The phone microphone records all audio. Do not infer or reconstruct excluded speech.
+Current settings: voice=<Muse or Soniox>, microphone=<G2 or phone>, recorded speakers=<Me + unclassified/Only me/All voices>, images=<off or on>, Soniox authentication=<API key input/temporary-key server>.
+G2 speaker selection silences excluded audio in the app. Me + unclassified keeps segments with no speaker identification. The phone microphone records all audio. Do not infer or reconstruct excluded speech.
 Implement and verify these choices. Do not require unselected voice services or enable images unnecessarily.
 
 Preparation:
@@ -191,8 +193,8 @@ Implement a Muse Gadget SDK relay for Muse Relay in my environment.
 Keep the distributed EvenHub app unchanged and implement the app HTTP contract in the attached docs/protocol.md.
 Use the supported ESP32 board or Linux PC I specify. Provide matching firmware for the board, or a separate SDK adapter for Linux. Choose the installation location to suit my network and operation.
 The bundled server/ and firmware/ are optional references; adapt the implementation to my device and hosting.
-Current settings: voice=<Muse or Soniox>, microphone=<G2 or phone>, recorded speakers=<all/me/others>, images=<off or on>, Soniox authentication=<API key input/temporary-key server>.
-G2 speaker selection silences excluded and unknown audio in the app. The phone microphone records all audio. Do not infer or reconstruct excluded speech.
+Current settings: voice=<Muse or Soniox>, microphone=<G2 or phone>, recorded speakers=<Me + unclassified/Only me/All voices>, images=<off or on>, Soniox authentication=<API key input/temporary-key server>.
+G2 speaker selection silences excluded audio in the app. Me + unclassified keeps segments with no speaker identification. The phone microphone records all audio. Do not infer or reconstruct excluded speech.
 Reuse existing connections where available, and implement/verify the selected settings.
 
 Preparation:

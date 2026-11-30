@@ -6,7 +6,8 @@ import { languageName } from '../core/i18n';
 
 function speakerInstruction(settings: Settings): string {
   if (settings.mic === 'phone' || settings.speakerFilter === 'all') return 'All captured voices are included.';
-  return `The app uses G2 speaker classification to keep ${settings.speakerFilter === 'self' ? 'only the wearer' : 'only other speakers'} and replaces other/unclassified frames with silence. Do not infer or recover excluded speech.`;
+  const kept = settings.speakerFilter === 'self' ? 'only the wearer' : 'the wearer and unclassified audio';
+  return `The app uses G2 speaker classification to keep ${kept} and replaces excluded frames with silence. Do not infer or recover excluded speech.`;
 }
 function sonioxInstruction(settings: Settings): string {
   if (sonioxAuthMode(settings) === 'api-key') return 'Authentication: I enter my personal Soniox API key in Muse Relay settings. The app connects directly to Soniox. Do not build or require a token server, ask for this key, put it in a Gist, or forward it to Muse/the relay. No Soniox server configuration is needed.';

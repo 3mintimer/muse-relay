@@ -26,7 +26,7 @@ flowchart LR
 
 ## Settings and help
 
-Settings are grouped into connection, audio/images, G2 display, avatar and animation, appearance, and usage. Open only the group you need. Headings show current selections; unsaved changes are marked. Supplemental help opens from the “?” next to a setting. Close it or press Escape to return without losing settings or input.
+The first group, **Voice & images**, shows the current microphone and G2 recording target. Open **Connection** for receive intervals or **Theme & language** for appearance and language preferences. **Save settings** stays above the navigation bar while you scroll.
 
 ```mermaid
 flowchart LR
@@ -55,15 +55,17 @@ Initial Muse instructions are generated after selecting audio and images. Connec
 
 ## Recording speakers
 
-Settings → Audio and images → G2 glasses → Recording target. The setup wizard provides the same selection.
+Open **Settings → Voice & images** and select **G2 glasses** under **Microphone**. **Record voices** appears directly below it. The setup wizard offers the same choices.
 
-| Selection | Audio handling |
+| Record voices | Audio kept |
 | --- | --- |
-| Everyone, unchanged | Default. Uses self, others, and unknown speakers unchanged |
-| Only me | Uses audio the SDK classifies as `self` |
-| Only others | Uses audio the SDK classifies as `other` |
+| Me + unclassified | Default for new setups. Keeps your voice and segments G2 cannot identify, which may include nearby voices |
+| Only me | Keeps only segments G2 identifies as your voice |
+| All voices | Keeps all captured audio, including nearby speakers |
 
-Applies to both Muse and Soniox transcription, and to chat and Space microphones. Filtering silences excluded and unknown segments while preserving recording timing. If too little target audio is detected, the app does not send; it asks you to record again or select everyone. Existing settings also default to everyone.
+If words drop out with **Only me**, select **Me + unclassified**, save, and record a short phrase in Chat. You can use the same relay and transcription service. Both chat and Space microphones replace excluded segments with equal-duration silence before file or live transcription.
+
+Upgrading preserves **Only me** and **All voices**. The retired **Only others** setting becomes **Me + unclassified**. Setups saved before speaker selection was introduced keep **All voices**.
 
 The phone microphone uses all audio. The app preserves the G2 selection and restores it when switching back to G2. [SDK speaker classification](https://www.npmjs.com/package/@evenrealities/even_hub_sdk) is estimated per frame; phone microphones and older hosts report `unknown`.
 

@@ -5,7 +5,7 @@ export const defaults: Settings = {
   savedPrompts: ['', '', ''],
   relay: 'gist', gistId: '', githubToken: '', relayUrl: '', relayToken: '', gatewayToken: '',
   customRelayUrl: '', customRelayToken: '', customGatewayToken: '',
-  sonioxAuth: 'auto', sonioxApiKey: '', sonioxTokenUrl: '', sonioxTokenAuth: '', sonioxGatewayToken: '', voice: 'muse', mic: 'glasses', speakerFilter: 'all',
+  sonioxAuth: 'auto', sonioxApiKey: '', sonioxTokenUrl: '', sonioxTokenAuth: '', sonioxGatewayToken: '', voice: 'muse', mic: 'glasses', speakerFilter: 'self-plus',
   theme: 'system', language: 'system', suggestionMode: 'off',
   headWake: false, headWakeMic: false, headWakeAngle: 30, neutralPitch: 0,
   pollSeconds: 15, autoHideSeconds: 0, returnToChatAfterSend: true, chatLayout: 'exchange', shareLocation: false, locationIntervalMinutes: 1, images: false, configured: false,
@@ -73,7 +73,7 @@ export function validateSettings(input: Settings, requireConnection=true): Setti
   });
   // A stale locale must not make otherwise valid connection settings unreadable.
   if(!validLanguage(result.language))result.language='system';
-  if (!['all','self','other'].includes(result.speakerFilter)) result.speakerFilter = defaults.speakerFilter;
+  if (!['self-plus','self','all'].includes(result.speakerFilter)) result.speakerFilter = defaults.speakerFilter;
   if (!['auto','api-key','token-server'].includes(result.sonioxAuth)) result.sonioxAuth = 'auto';
   if (typeof result.sonioxApiKey !== 'string') result.sonioxApiKey = '';
   result.sonioxApiKey = result.sonioxApiKey.trim();

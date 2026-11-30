@@ -131,10 +131,10 @@ function stepContent() {
   };
   if (state.step === 2) return {
     title: t("Choose transcription and microphone"),
-    actions: [t("Choose Transcription service, then set Microphone to G2 glasses or Phone."), state.voice === 'muse'
+    actions: [t("Select the microphone first. In Beta 0.4.5, choose Me + unclassified on G2 to keep words the glasses cannot identify. Then choose the transcription service."), state.voice === 'muse'
       ? isGist ? t("The WAV goes to the relay when you send. There are no captions while recording.") : gadgetVoice()
       : t("Set the Soniox connection method, then select Check Soniox connection."), t("Turn on Enable images only if needed. Copy the Muse instructions after choosing these settings.")],
-    fields: [[t("Transcription service"), state.voice === 'muse' ? t("Transcribe via relay") : t("Soniox (direct from app)")], [t("Microphone"), t("G2 glasses / Phone")], [t("Enable images"), state.images ? t("On") : t("Off")]], link: [t("Audio routes and settings →"), '#voice'],
+    fields: [[t("Microphone"), t("G2 glasses / Phone")], [t("Transcription service"), state.voice === 'muse' ? t("Transcribe via relay") : t("Soniox (direct from app)")], [t("Enable images"), state.images ? t("On") : t("Off")]], link: [t("Audio routes and settings →"), '#voice'],
   };
   return {
     title: t("Check the connection and save"),
@@ -255,7 +255,7 @@ function voicePrompt() {
     : t("With the reference relay's POST /v1/soniox-token, the app reuses its relay URL and phone credentials. Never inherit credentials for a token endpoint on another origin."), routes()[state.route].medium]);
   if (state.route === 'custom') return [gadgetVoice(), t("Return the matching reply in messages with reply_to set to the request ID.")].join(' ');
   if (state.route !== 'gist') return t("Keep Transcribe via relay. If the configured HTTPS relay reports capabilities.live_transcription, use its Soniox captions during recording and send only final text to Muse. Keep the Soniox key on the relay. A WAV-only relay forwards one mono PCM WAV through the paired Gadget SDK on send. Use its matching message.user transcript when available. Link the Muse reply with reply_to equal to the original request ID and preserve the G2 speaker filter.");
-  return t("Voice uses Transcribe via relay. Do not stream audio to the relay while recording; send one 16 kHz, 16-bit mono WAV on submit. {0}\nDo not require Soniox for this mode. Do not infer or reconstruct excluded or unclassified speech that the G2 speaker filter replaced with silence.", [t("Implement Whisper-compatible or another configured transcription in the Muse-side handler. Return transcript to the reference watcher. Update the from:\"You\" message whose id matches the original request ID, and use that ID for the Muse reply_to.")]);
+  return t("Voice uses Transcribe via relay. Do not stream audio to the relay while recording; send one 16 kHz, 16-bit mono WAV on submit. {0}\nDo not require Soniox for this mode. Do not infer or reconstruct speech that the G2 speaker filter replaced with silence.", [t("Implement Whisper-compatible or another configured transcription in the Muse-side handler. Return transcript to the reference watcher. Update the from:\"You\" message whose id matches the original request ID, and use that ID for the Muse reply_to.")]);
 }
 function imagesPrompt() {
   if (!state.images) return t("Images are off. Use text replies and Spaces understandable from text alone. Do not require enabling images or creating an avatar during connection setup.");

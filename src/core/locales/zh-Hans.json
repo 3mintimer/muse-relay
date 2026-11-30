@@ -438,12 +438,7 @@
   "Muse avatar": "Muse 头像",
   "Ask Muse for avatar": "向 Muse 请求头像",
   "Record voices": "录音对象",
-  "All (unchanged)": "全部（保持原样）",
   "Only me": "仅自己",
-  "Only others": "仅其他人",
-  "Unclassified audio is excluded.": "将排除无法识别说话人的音频。",
-  "Speaker selection is available with the G2 microphone.": "使用 G2 麦克风时可以选择说话人。",
-  "Unable to classify voices\nSelect all voices in Settings": "无法识别说话人\n请在设置中选择全部说话人",
   "Not enough audio from the selected speaker\nSpeak for longer": "所选说话人的音频不足\n请说得更久一些",
   "Hint": "提示",
   "API key storage": "API 密钥存储",
@@ -527,5 +522,12 @@
   "Entrance": "入口",
   "Turn right at the entrance. Meet at the circle at the end of the path.": "在入口右转，到路尽头的圆圈处集合。",
   "Browse examples": "浏览示例",
-  "Use this example": "使用此示例"
+  "Use this example": "使用此示例",
+  "Me + unclassified": "本人＋未识别",
+  "All voices": "所有声音",
+  "Nearby voices are included.": "也会录下周围的声音。",
+  "Records only speech G2 identifies as yours.": "仅录制 G2 判断为本人说话的部分。",
+  "Includes speech G2 cannot identify, so fewer words are lost. Nearby voices may be included.": "为减少漏录，也会保留无法识别说话者的语音，可能包含周围人的声音。",
+  "Unable to classify voices\nChoose Me + unclassified in Settings": "无法识别说话者\n请在设置中选择“本人＋未识别”",
+  "Theme & language": "主题和语言"
 }

@@ -60,7 +60,7 @@ textarea.even-input { resize: vertical; line-height: 1.6; }
 .chat-layout-row, .speaker-filter-row { flex-wrap: wrap; }
 .chat-layout-row .even-row-label, .speaker-filter-row .even-row-label { flex: 1 0 7em; }
 .chat-layout-row .compact-select, .speaker-filter-row .compact-select { flex: 0 1 auto; max-width: 100%; margin-left: auto; }
-.speaker-filter-value { margin-left: auto; white-space: nowrap; }
+.voice-options > .even-card { margin-bottom: 16px; }
 .speaker-filter-hint { padding: 0 16px 12px; }
 .speaker-filter-hint .even-help { margin: 0; }
 .inset-form { padding-top: 0; }
@@ -277,6 +277,7 @@ img.avatar-preview { width: 48px; height: 48px; margin: 0; }
 .settings-group > summary::-webkit-details-marker { display: none; }
 .settings-group > summary > :first-child { flex: 1 1 0; min-width: 0; }
 .settings-group > summary > .muted { text-align: right; max-width: 45%; }
+[data-group="voice"] > summary > .muted { max-width: 60%; }
 .settings-group > summary::after { content: '›'; font-size: 20px; line-height: 1; }
 .settings-group[open] > summary::after { transform: rotate(90deg); }
 .settings-group-body { padding: 12px 0 8px; }
@@ -289,8 +290,7 @@ img.avatar-preview { width: 48px; height: 48px; margin: 0; }
 .settings-group .with-hint + .with-hint { box-shadow: inset 0 1px var(--even-border); }
 .even-ui .calibration-action { width: 100%; justify-content: flex-start; min-height: 52px; }
 .calibration-result { display: block; }
-.unsaved-status { margin: 8px 0; font-size: 13px; }
-.settings-save { margin-top: 12px; }
+.settings-save { flex: none; padding: 4px max(12px, env(safe-area-inset-right, 0px)) 4px max(12px, env(safe-area-inset-left, 0px)); }
 .hint-link { background: transparent; justify-content: flex-start; }
 .app-header .muted { text-align: right; max-width: 45%; }
 

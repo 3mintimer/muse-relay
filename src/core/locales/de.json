@@ -438,12 +438,7 @@
   "Muse avatar": "Muse-Avatar",
   "Ask Muse for avatar": "Muse um Avatar bitten",
   "Record voices": "Stimmen aufnehmen",
-  "All (unchanged)": "Alle (unverändert)",
   "Only me": "Nur ich",
-  "Only others": "Nur andere",
-  "Unclassified audio is excluded.": "Nicht zugeordnete Stimmen werden ausgeschlossen.",
-  "Speaker selection is available with the G2 microphone.": "Die Sprecherauswahl ist mit dem G2-Mikrofon verfügbar.",
-  "Unable to classify voices\nSelect all voices in Settings": "Stimmen konnten nicht zugeordnet werden\nIn den Einstellungen alle Stimmen auswählen",
   "Not enough audio from the selected speaker\nSpeak for longer": "Zu wenig Audio vom ausgewählten Sprecher\nBitte länger sprechen",
   "Hint": "Hinweis",
   "API key storage": "API-Schlüssel speichern",
@@ -527,5 +522,12 @@
   "Entrance": "Eingang",
   "Turn right at the entrance. Meet at the circle at the end of the path.": "Am Eingang rechts abbiegen. Treffpunkt ist der Kreis am Ende des Weges.",
   "Browse examples": "Beispiele ansehen",
-  "Use this example": "Dieses Beispiel verwenden"
+  "Use this example": "Dieses Beispiel verwenden",
+  "Me + unclassified": "Ich + nicht zugeordnet",
+  "All voices": "Alle Stimmen",
+  "Nearby voices are included.": "Stimmen in der Nähe werden mit aufgenommen.",
+  "Records only speech G2 identifies as yours.": "Nimmt nur Sprache auf, die G2 dir zuordnet.",
+  "Includes speech G2 cannot identify, so fewer words are lost. Nearby voices may be included.": "Nimmt auch nicht zugeordnete Sprache auf, damit weniger Wörter fehlen. Stimmen in der Nähe können zu hören sein.",
+  "Unable to classify voices\nChoose Me + unclassified in Settings": "Stimmen nicht erkannt\nWähle „Ich + nicht zugeordnet“",
+  "Theme & language": "Design und Sprache"
 }

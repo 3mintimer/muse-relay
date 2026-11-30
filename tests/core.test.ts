@@ -104,7 +104,9 @@ test('phone language selection preserves explicit settings and keeps locale tags
   const saved={settings:{...defaults,language:'retired-locale',speakerFilter:'retired-filter',relayToken:'synthetic-preserved-token'},snapshot:{messages:[],spaces:[]}};
   const restored=decodeSavedState(JSON.stringify(saved));
   assert.equal(restored?.settings.language,'system');
-  assert.equal(restored?.settings.speakerFilter,'all');
+  assert.equal(restored?.settings.speakerFilter,'self-plus');
+  saved.settings.speakerFilter='other';
+  assert.equal(decodeSavedState(JSON.stringify(saved))?.settings.speakerFilter,'self-plus');
   assert.equal(restored?.settings.relayToken,'synthetic-preserved-token','unsupported language must not discard connection settings');
   saved.settings.language='ja';
   assert.equal(decodeSavedState(JSON.stringify(saved))?.settings.language,'ja');

@@ -438,12 +438,7 @@
   "Muse avatar": "Muse 아바타",
   "Ask Muse for avatar": "Muse에 아바타 요청",
   "Record voices": "녹음할 화자",
-  "All (unchanged)": "모두 (그대로)",
   "Only me": "나만",
-  "Only others": "다른 사람만",
-  "Unclassified audio is excluded.": "화자를 판별하지 못한 오디오는 제외합니다.",
-  "Speaker selection is available with the G2 microphone.": "화자 선택은 G2 마이크에서 사용할 수 있습니다.",
-  "Unable to classify voices\nSelect all voices in Settings": "화자를 판별하지 못했습니다\n설정에서 모든 화자를 선택하세요",
   "Not enough audio from the selected speaker\nSpeak for longer": "선택한 화자의 음성이 부족합니다\n조금 더 길게 말해 주세요",
   "Hint": "도움말",
   "API key storage": "API 키 저장 위치",
@@ -527,5 +522,12 @@
   "Entrance": "입구",
   "Turn right at the entrance. Meet at the circle at the end of the path.": "입구에서 오른쪽으로 가세요. 길 끝의 동그라미에서 만나요.",
   "Browse examples": "예시 보기",
-  "Use this example": "이 예시 사용"
+  "Use this example": "이 예시 사용",
+  "Me + unclassified": "내 목소리 + 미분류",
+  "All voices": "모든 목소리",
+  "Nearby voices are included.": "주변 목소리도 녹음합니다.",
+  "Records only speech G2 identifies as yours.": "G2가 내 목소리로 인식한 부분만 녹음합니다.",
+  "Includes speech G2 cannot identify, so fewer words are lost. Nearby voices may be included.": "말이 끊기지 않도록 화자를 구분하지 못한 음성도 녹음합니다. 주변 목소리가 포함될 수 있습니다.",
+  "Unable to classify voices\nChoose Me + unclassified in Settings": "화자를 구분할 수 없습니다\n설정에서 ‘내 목소리 + 미분류’를 선택하세요",
+  "Theme & language": "테마 및 언어"
 }

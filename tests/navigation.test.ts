@@ -518,8 +518,8 @@ test('speaker selection filters Muse recordings without changing timing, default
   const app=await appFixture(t);
   const parts=['self','other','unknown',undefined].map((speakerRole,index)=>({speakerRole,audioPcm:new Uint8Array(24000).fill(index+1)}));
   const choices=[{speakerFilter:'all',mic:'glasses'},{speakerFilter:'self',mic:'glasses'},
-    {speakerFilter:'other',mic:'glasses'},{speakerFilter:'self',mic:'phone'}] as const;
-  assert.equal(app.controller.state.settings.speakerFilter,'all');
+    {speakerFilter:'self-plus',mic:'glasses'},{speakerFilter:'self',mic:'phone'}] as const;
+  assert.equal(app.controller.state.settings.speakerFilter,'self-plus');
   for(const choice of choices){
     await app.controller.saveSettings({...app.controller.state.settings,...choice});
     await app.controller.toggleRecording();
@@ -528,6 +528,7 @@ test('speaker selection filters Muse recordings without changing timing, default
     const sent=app.sent.at(-1)!;
     const actual=Buffer.from(sent.audio!.data_base64,'base64');
     const expected=Buffer.concat(parts.map(audio=>Buffer.from(choice.mic==='phone'||choice.speakerFilter==='all'||choice.speakerFilter===audio.speakerRole
+      ||(choice.speakerFilter==='self-plus'&&audio.speakerRole!=='other')
       ?audio.audioPcm:new Uint8Array(audio.audioPcm.length))));
     assert.equal(actual.readUInt32LE(40),expected.length,'WAV duration includes muted frames');
     assert.deepEqual(actual.subarray(44),expected,`${choice.mic} / ${choice.speakerFilter}`);
@@ -565,13 +566,13 @@ test('relay transcription sends G2 captions during a hold and submits only the f
   globalThis.WebSocket=Socket as unknown as typeof WebSocket;
   t.after(()=>{globalThis.WebSocket=original;});
   const app=await appFixture(t,{...fixture(),capabilities:{audio:true,images:false,spaces:true,live_transcription:true}},true,
-    {voice:'muse',mic:'glasses',speakerFilter:'self',relayToken:phoneToken});
+    {voice:'muse',mic:'glasses',speakerFilter:'self-plus',relayToken:phoneToken});
   app.setSonioxKey(async()=>assert.fail('relay transcription must not ask for a direct key'));
   app.bridge.audioControl=async(open=false)=>{mic=open;return true;};
 
   app.emit({sysEvent:{eventType:9}});await settle();
   assert.equal(mic,true);
-  app.emit({audioEvent:{audioPcm:new Uint8Array(19200).fill(19),speakerRole:'self'}});
+  app.emit({audioEvent:{audioPcm:new Uint8Array(19200).fill(19),speakerRole:'unknown'}});
   app.emit({audioEvent:{audioPcm:new Uint8Array(3200).fill(99),speakerRole:'other'}});
   assert.deepEqual(frames,[]);
   socket!.open();await settle();
@@ -689,7 +690,7 @@ for (const auth of ['api-key','token-server'] as const) {
     }
     globalThis.WebSocket=Socket as unknown as typeof WebSocket;
     t.after(()=>{globalThis.WebSocket=original;});
-    const app=await appFixture(t,fixture(),false,{voice:'soniox',sonioxAuth:auth,sonioxApiKey:'synthetic-direct',speakerFilter:'self'});
+    const app=await appFixture(t,fixture(),false,{voice:'soniox',sonioxAuth:auth,sonioxApiKey:'synthetic-direct',speakerFilter:'self-plus'});
     const key=deferred<Response>(),posted=deferred<void>();
     let requestedKeys=0;
     app.setSonioxKey(()=>{requestedKeys++;return key.promise;});
@@ -703,7 +704,7 @@ for (const auth of ['api-key','token-server'] as const) {
     assert.ok(sockets.every(socket=>socket.readyState===0));
     app.emit({audioEvent:{audioPcm:new Uint8Array(9600).fill(11),speakerRole:'self'}});
     app.emit({audioEvent:{audioPcm:new Uint8Array(3200).fill(99),speakerRole:'other'}});
-    app.emit({audioEvent:{audioPcm:new Uint8Array(9600).fill(22),speakerRole:'self'}});
+    app.emit({audioEvent:{audioPcm:new Uint8Array(9600).fill(22),speakerRole:'unknown'}});
     app.emit({sysEvent:{eventType:10}});
     await until(()=>microphone.length===2,'release closes the microphone while still offline');
     assert.deepEqual(microphone,[true,false]);

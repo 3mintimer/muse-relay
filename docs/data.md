@@ -24,7 +24,7 @@ sequenceDiagram
   participant S as Soniox
   participant R as Selected relay
   G->>A: User starts recording
-  Note over A: G2 speaker selection (default: everyone)<br/>Filtering silences excluded and unknown speakers
+  Note over A: New setups keep the wearer and unclassified audio.<br/>Only me also mutes unclassified segments.
   alt Soniox selected
     opt Temporary-key server selected
       A->>K: Request temporary key

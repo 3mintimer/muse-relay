@@ -438,12 +438,7 @@
   "Muse avatar": "Avatar de Muse",
   "Ask Muse for avatar": "Pedir avatar a Muse",
   "Record voices": "Voces a grabar",
-  "All (unchanged)": "Todas (sin cambios)",
   "Only me": "Solo yo",
-  "Only others": "Solo otras personas",
-  "Unclassified audio is excluded.": "Se excluye el audio sin clasificar.",
-  "Speaker selection is available with the G2 microphone.": "La selección de hablante está disponible con el micrófono de G2.",
-  "Unable to classify voices\nSelect all voices in Settings": "No se pudieron clasificar las voces\nSelecciona todas las voces en Ajustes",
   "Not enough audio from the selected speaker\nSpeak for longer": "Audio insuficiente del hablante seleccionado\nHabla durante más tiempo",
   "Hint": "Ayuda",
   "API key storage": "Almacenamiento de la clave API",
@@ -527,5 +522,12 @@
   "Entrance": "Entrada",
   "Turn right at the entrance. Meet at the circle at the end of the path.": "Gira a la derecha en la entrada. Nos vemos en el círculo al final del camino.",
   "Browse examples": "Ver ejemplos",
-  "Use this example": "Usar este ejemplo"
+  "Use this example": "Usar este ejemplo",
+  "Me + unclassified": "Yo + sin identificar",
+  "All voices": "Todas las voces",
+  "Nearby voices are included.": "Se incluyen las voces cercanas.",
+  "Records only speech G2 identifies as yours.": "Solo graba el habla que G2 identifica como tuya.",
+  "Includes speech G2 cannot identify, so fewer words are lost. Nearby voices may be included.": "Incluye el habla sin identificar para evitar que se pierdan palabras. Puede incluir voces cercanas.",
+  "Unable to classify voices\nChoose Me + unclassified in Settings": "No se identificaron las voces\nElige «Yo + sin identificar»",
+  "Theme & language": "Tema e idioma"
 }

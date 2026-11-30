@@ -24,7 +24,7 @@ sequenceDiagram
   participant S as Soniox
   participant R as 選択した中継
   G->>A: 利用者が開始した録音
-  Note over A: G2の話者選択（初期値: すべて）<br/>絞り込み時のみ、対象外と判定不明を無音化
+  Note over A: 新規設定は自分の声と判定不明の音声を使用<br/>「自分のみ」では判定不明も無音化
   alt Soniox を選択
     opt 一時キー発行サーバーを選択した場合
       A->>K: 一時キーを要求

@@ -47,7 +47,8 @@ export function decodeSavedState(raw: string): SavedState | undefined {
   try {
     const value = JSON.parse(raw);
     if (!value?.settings || typeof value.settings !== 'object' || Array.isArray(value.settings)) return;
-    const settings = validateSettings({ ...defaults, ...value.settings }, false);
+    // Saves from before speaker selection always captured all audio.
+    const settings = validateSettings({ ...defaults, speakerFilter: 'all', ...value.settings }, false);
     if (settings.configured) {
       try { Object.assign(settings, validateSettings(settings)); }
       catch { settings.configured = false; } // Keep entered values available for repair.
