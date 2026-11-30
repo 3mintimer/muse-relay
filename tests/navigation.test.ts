@@ -518,7 +518,7 @@ test('speaker selection filters Muse recordings without changing timing, default
   const app=await appFixture(t);
   const parts=['self','other','unknown',undefined].map((speakerRole,index)=>({speakerRole,audioPcm:new Uint8Array(24000).fill(index+1)}));
   const choices=[{speakerFilter:'all',mic:'glasses'},{speakerFilter:'self',mic:'glasses'},
-    {speakerFilter:'self-plus',mic:'glasses'},{speakerFilter:'self',mic:'phone'}] as const;
+    {speakerFilter:'classified',mic:'glasses'},{speakerFilter:'self-plus',mic:'glasses'},{speakerFilter:'self',mic:'phone'}] as const;
   assert.equal(app.controller.state.settings.speakerFilter,'self-plus');
   for(const choice of choices){
     await app.controller.saveSettings({...app.controller.state.settings,...choice});
@@ -528,6 +528,7 @@ test('speaker selection filters Muse recordings without changing timing, default
     const sent=app.sent.at(-1)!;
     const actual=Buffer.from(sent.audio!.data_base64,'base64');
     const expected=Buffer.concat(parts.map(audio=>Buffer.from(choice.mic==='phone'||choice.speakerFilter==='all'||choice.speakerFilter===audio.speakerRole
+      ||(choice.speakerFilter==='classified'&&(audio.speakerRole==='self'||audio.speakerRole==='other'))
       ||(choice.speakerFilter==='self-plus'&&audio.speakerRole!=='other')
       ?audio.audioPcm:new Uint8Array(audio.audioPcm.length))));
     assert.equal(actual.readUInt32LE(40),expected.length,'WAV duration includes muted frames');

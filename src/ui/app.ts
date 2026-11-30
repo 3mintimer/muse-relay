@@ -366,6 +366,7 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
     return [
       ['self-plus', t('自分＋判定不明', 'Me + unclassified')],
       ['self', t('自分のみ', 'Only me')],
+      ['classified', t('自分＋他の人', 'Me + others')],
       ['all', t('すべての声', 'All voices')],
     ];
   }
@@ -381,6 +382,8 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
     }
     const help = draft.mic === 'phone' || draft.speakerFilter === 'all'
       ? t('周囲の声も録音します。', 'Nearby voices are included.')
+      : draft.speakerFilter === 'classified'
+        ? t('自分と他の人の声を録音し、話者を判定できない区間は無音にします。', 'Records your voice and other identified voices. Unclassified segments are muted.')
       : draft.speakerFilter === 'self'
         ? t('G2 が自分の声と判定した部分だけ録音します。', 'Records only speech G2 identifies as yours.')
         : t('声の取りこぼしを減らすため、話者を判定できなかった音声も録音します。周囲の声が入ることがあります。', 'Includes speech G2 cannot identify, so fewer words are lost. Nearby voices may be included.');

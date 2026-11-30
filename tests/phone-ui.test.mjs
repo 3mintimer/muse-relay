@@ -242,7 +242,7 @@ test('recording target follows the G2 microphone and survives a settings save', 
   };
   await open();
   const target = page.getByLabel('Record voices', {exact:true});
-  assert.deepEqual(await target.locator('option').allTextContents(), ['Me + unclassified','Only me','All voices']);
+  assert.deepEqual(await target.locator('option').allTextContents(), ['Me + unclassified','Only me','Me + others','All voices']);
   assert.equal(await target.inputValue(), 'self-plus');
   await target.selectOption('self');
   const mic = page.getByLabel('Microphone', {exact:true});

@@ -137,7 +137,7 @@ If you cannot copy from the app, replace the current-settings placeholders below
 Implement a Gist relay for Muse Relay in my environment.
 Keep the distributed EvenHub app unchanged and implement the Gist input/output in the attached docs/protocol.md.
 The bundled adapters/gist is an optional reference. You may implement the same contract yourself.
-Current settings: voice=<Muse or Soniox>, microphone=<G2 or phone>, recorded speakers=<Me + unclassified/Only me/All voices>, images=<off or on>, Soniox authentication=<API key input/temporary-key server>.
+Current settings: voice=<Muse or Soniox>, microphone=<G2 or phone>, recorded speakers=<Me + unclassified/Only me/Me + others/All voices>, images=<off or on>, Soniox authentication=<API key input/temporary-key server>.
 G2 speaker selection silences excluded audio in the app. Me + unclassified keeps segments with no speaker identification. The phone microphone records all audio. Do not infer or reconstruct excluded speech.
 Implement and verify these choices. Do not require unselected voice services or enable images unnecessarily.
 
@@ -193,7 +193,7 @@ Implement a Muse Gadget SDK relay for Muse Relay in my environment.
 Keep the distributed EvenHub app unchanged and implement the app HTTP contract in the attached docs/protocol.md.
 Use the supported ESP32 board or Linux PC I specify. Provide matching firmware for the board, or a separate SDK adapter for Linux. Choose the installation location to suit my network and operation.
 The bundled server/ and firmware/ are optional references; adapt the implementation to my device and hosting.
-Current settings: voice=<Muse or Soniox>, microphone=<G2 or phone>, recorded speakers=<Me + unclassified/Only me/All voices>, images=<off or on>, Soniox authentication=<API key input/temporary-key server>.
+Current settings: voice=<Muse or Soniox>, microphone=<G2 or phone>, recorded speakers=<Me + unclassified/Only me/Me + others/All voices>, images=<off or on>, Soniox authentication=<API key input/temporary-key server>.
 G2 speaker selection silences excluded audio in the app. Me + unclassified keeps segments with no speaker identification. The phone microphone records all audio. Do not infer or reconstruct excluded speech.
 Reuse existing connections where available, and implement/verify the selected settings.
 

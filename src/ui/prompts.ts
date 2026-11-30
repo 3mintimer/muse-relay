@@ -6,6 +6,7 @@ import { languageName } from '../core/i18n';
 
 function speakerInstruction(settings: Settings): string {
   if (settings.mic === 'phone' || settings.speakerFilter === 'all') return 'All captured voices are included.';
+  if (settings.speakerFilter === 'classified') return 'Keep speech identified as the wearer or another speaker. Unclassified audio has been silenced. Do not reconstruct it.';
   const kept = settings.speakerFilter === 'self' ? 'only the wearer' : 'the wearer and unclassified audio';
   return `The app uses G2 speaker classification to keep ${kept} and replaces excluded frames with silence. Do not infer or recover excluded speech.`;
 }

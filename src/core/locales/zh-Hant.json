@@ -529,5 +529,7 @@
   "Records only speech G2 identifies as yours.": "只錄下 G2 判定為本人說話的部分。",
   "Includes speech G2 cannot identify, so fewer words are lost. Nearby voices may be included.": "為減少漏錄，也會保留無法辨識說話者的語音，可能包含周遭其他人的聲音。",
   "Unable to classify voices\nChoose Me + unclassified in Settings": "無法辨識說話者\n請在設定中選擇「本人＋未辨識」",
-  "Theme & language": "主題與語言"
+  "Theme & language": "主題與語言",
+  "Me + others": "本人＋其他人",
+  "Records your voice and other identified voices. Unclassified segments are muted.": "錄下本人和其他人的聲音，無法辨識說話者的片段會靜音。"
 }

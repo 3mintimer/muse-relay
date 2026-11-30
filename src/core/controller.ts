@@ -1230,7 +1230,7 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
     const filter=state.settings.mic==='glasses'?state.settings.speakerFilter:'all';
     const classified=audio.source!==AudioInputSource.Phone&&(audio.speakerRole===AudioSpeakerRole.Self||audio.speakerRole===AudioSpeakerRole.Other);
     const selected = filter === 'all' || (audio.source !== AudioInputSource.Phone && (
-      audio.speakerRole === AudioSpeakerRole.Self || (filter === 'self-plus' && !classified)
+      audio.speakerRole === AudioSpeakerRole.Self || (filter === 'classified' && classified) || (filter === 'self-plus' && !classified)
     ));
     if (headEndTimer !== undefined && selected && hasAudiblePcm(pcm)) lastAudibleFrameAt = Date.now();
     if(classified)classifiedAudioBytes+=pcm.length;

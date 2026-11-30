@@ -61,6 +61,7 @@ Open **Settings → Voice & images** and select **G2 glasses** under **Microphon
 | --- | --- |
 | Me + unclassified | Default for new setups. Keeps your voice and segments G2 cannot identify, which may include nearby voices |
 | Only me | Keeps only segments G2 identifies as your voice |
+| Me + others | Keeps segments identified as the wearer or another speaker. Unclassified segments are muted |
 | All voices | Keeps all captured audio, including nearby speakers |
 
 If words drop out with **Only me**, select **Me + unclassified**, save, and record a short phrase in Chat. You can use the same relay and transcription service. Both chat and Space microphones replace excluded segments with equal-duration silence before file or live transcription.

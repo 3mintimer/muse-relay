@@ -529,5 +529,7 @@
   "Records only speech G2 identifies as yours.": "Registra solo il parlato che G2 identifica come tuo.",
   "Includes speech G2 cannot identify, so fewer words are lost. Nearby voices may be included.": "Include il parlato non identificato per perdere meno parole. Potrebbero sentirsi anche le voci vicine.",
   "Unable to classify voices\nChoose Me + unclassified in Settings": "Voci non identificate\nScegli «Io + voci non identificate»",
-  "Theme & language": "Tema e lingua"
+  "Theme & language": "Tema e lingua",
+  "Me + others": "Io + altre persone",
+  "Records your voice and other identified voices. Unclassified segments are muted.": "Registra la tua voce e le altre voci identificate. I segmenti non identificati vengono silenziati."
 }

@@ -73,7 +73,7 @@ export function validateSettings(input: Settings, requireConnection=true): Setti
   });
   // A stale locale must not make otherwise valid connection settings unreadable.
   if(!validLanguage(result.language))result.language='system';
-  if (!['self-plus','self','all'].includes(result.speakerFilter)) result.speakerFilter = defaults.speakerFilter;
+  if (!['self-plus','self','classified','all'].includes(result.speakerFilter)) result.speakerFilter = defaults.speakerFilter;
   if (!['auto','api-key','token-server'].includes(result.sonioxAuth)) result.sonioxAuth = 'auto';
   if (typeof result.sonioxApiKey !== 'string') result.sonioxApiKey = '';
   result.sonioxApiKey = result.sonioxApiKey.trim();

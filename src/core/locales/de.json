@@ -529,5 +529,7 @@
   "Records only speech G2 identifies as yours.": "Nimmt nur Sprache auf, die G2 dir zuordnet.",
   "Includes speech G2 cannot identify, so fewer words are lost. Nearby voices may be included.": "Nimmt auch nicht zugeordnete Sprache auf, damit weniger Wörter fehlen. Stimmen in der Nähe können zu hören sein.",
   "Unable to classify voices\nChoose Me + unclassified in Settings": "Stimmen nicht erkannt\nWähle „Ich + nicht zugeordnet“",
-  "Theme & language": "Design und Sprache"
+  "Theme & language": "Design und Sprache",
+  "Me + others": "Ich + andere",
+  "Records your voice and other identified voices. Unclassified segments are muted.": "Nimmt deine Stimme und andere erkannte Stimmen auf. Nicht zugeordnete Abschnitte bleiben stumm."
 }

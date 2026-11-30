@@ -529,5 +529,7 @@
   "Records only speech G2 identifies as yours.": "G2가 내 목소리로 인식한 부분만 녹음합니다.",
   "Includes speech G2 cannot identify, so fewer words are lost. Nearby voices may be included.": "말이 끊기지 않도록 화자를 구분하지 못한 음성도 녹음합니다. 주변 목소리가 포함될 수 있습니다.",
   "Unable to classify voices\nChoose Me + unclassified in Settings": "화자를 구분할 수 없습니다\n설정에서 ‘내 목소리 + 미분류’를 선택하세요",
-  "Theme & language": "테마 및 언어"
+  "Theme & language": "테마 및 언어",
+  "Me + others": "나 + 다른 사람",
+  "Records your voice and other identified voices. Unclassified segments are muted.": "나와 다른 사람의 목소리를 녹음하고 화자를 구분하지 못한 구간은 음소거합니다."
 }
