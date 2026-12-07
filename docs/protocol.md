@@ -60,7 +60,7 @@ Timestamps use Unix seconds. For IDs shared across the relay methods, use at mos
 | `space_id` | Configured Space ID for `kind:space` |
 | `audio` / `image` | Gadget attachments; Gist uses separate file references below |
 
-The composer pin and Settings change the same sharing preference, initially off. Chat sends with the cached fix when available. The Gadget relay appends `【現在地】` and the location JSON to the Muse message. For audio and photos, the same message is included as a text item. Muse can use the coordinates directly. Gist handlers and custom relays receive the request’s `location` field. See the [route-specific upgrade steps](relay-setup.md#relay-upgrade) when updating an existing relay.
+The composer pin and Settings change the same sharing preference, initially off. Chat sends with the cached fix when available. By default, the Gadget relay appends `【現在地】` and the location JSON to the Muse message. For audio and photos, the text is included as a text item. The optional [Gadget chat context mode](#gadget-chat-context) makes location available through a separate read. Gist handlers and custom relays receive the request’s `location` field.
 
 After the relay accepts a message, Even Hub keeps its sent fix with that message in the phone’s local history cache. Tap its pin to inspect the fix. Both the G2 and the normal phone chat display the original text or transcript.
 
@@ -457,6 +457,16 @@ Response: `{"ok":true,"terminal":false}`. Stop the subscription on `terminal:tru
 Do not associate parentless main-chat replies by timing. A disconnect after passing the body to ATOM leaves an unknown outcome and must not cause blind replay. The bundled ATOM filters unrelated history/large snapshots and coalesces relevant text updates. Visible reply text is limited to 4 KiB UTF-8; overflow reports `muse_response_text_too_large`. [Official side-chat/subscription flow](https://github.com/facebookincubator/muse-gadget-sdk/blob/c3d58c66a02bfea44847e0345714507166656bed/linux/src/musegadget/service.py#L484), [two sequence streams](https://github.com/facebookincubator/muse-gadget-sdk/blob/c3d58c66a02bfea44847e0345714507166656bed/linux/src/musegadget/service.py#L567)
 
 Reference deployment: [server](server.md). Hardware setup: [ATOM S3](atoms3.md).
+
+<a id="gadget-chat-context"></a>
+
+## Gadget chat context
+
+When the reference relay enables `MUSE_CHAT_CONTEXT=true`, each new Gadget chat turn, including a selected reply, ends with a line like `[[Muse Relay G2 r_53bde8af]]`. The relay sends the user's text and ID in `message` and in the text item for a turn with WAV or photo attachments. It keeps the coordinates and suggestion instructions in the job. Existing queued jobs keep the format they were accepted with.
+
+Muse uses its relay's `MUSE_TOKEN` to call `GET /v1/chat/context?request_id=r_53bde8af` before answering. The response contains `request_id` and, when applicable, `location`, `suggestion_mode` (`auto` or `always`), `suggestion_prompt` (the relay's instructions for this turn), and `suggestion_context` (the previous answer when the user chose a suggested reply). Only a delivered job with an active, unexpired lease can be read. Track the five-minute limit from the time the location fix was captured. Responses use `Cache-Control: no-store`. An unavailable or missing request returns 404.
+
+Set up the Muse VM and test a fresh turn before adopting this mode. [Setup instructions](relay-setup.md#gadget-chat-context)
 
 ## Space exports and actions
 

@@ -125,10 +125,11 @@ export function validateRequest(value, imagesEnabled) {
   return request;
 }
 // Keep queued jobs on their original prompt: ATOM requires the leased byte count to match exactly.
-// This server-owned flag is assigned after hashing the client request so retries across upgrades still match.
-export function prepareMuseRequest(request, replySuggestionsEnabled = false) {
+// The relay adds formatting flags separately from the client fingerprint.
+export function prepareMuseRequest(request, replySuggestionsEnabled = false, chatContextEnabled = false) {
   const prepared = { ...request };
-  if (request.location) prepared.locationInMessage = true;
+  if (chatContextEnabled === true && request.kind !== 'space') prepared.chatContextById = true;
+  else if (request.location) prepared.locationInMessage = true;
   if (request.kind === 'space') prepared.spaceExportUpsert = true;
   if (request.suggestion_mode) {
     if (replySuggestionsEnabled) {
@@ -145,12 +146,16 @@ export function prepareMuseRequest(request, replySuggestionsEnabled = false) {
   }
   return prepared;
 }
-const suggestionNoteStart = id => `[[Muse Relay G2 ${id}]]`;
+const relayNoteStart = id => `[[Muse Relay G2 ${id}]]`;
 const suggestionNoteEnd = id => `[[/Muse Relay G2 ${id}]]`;
 
-function removeSuggestionNote(text, request) {
+function removeRelayNote(text, request) {
+  const marker = relayNoteStart(request.id);
+  if (request.chatContextById) {
+    return text.split('\n').filter(line => line.trim() !== marker).join('\n').trim();
+  }
   if (!request.suggestionPrompt && !request.suggestionContext) return text;
-  const start = text.indexOf(suggestionNoteStart(request.id));
+  const start = text.indexOf(marker);
   if (start === -1) return text;
   const endMarker = suggestionNoteEnd(request.id);
   const end = text.indexOf(endMarker, start);
@@ -170,23 +175,26 @@ export function buildMuseRequest(request) {
       : `Muse Relay: refresh the read-only export for the configured space id ${JSON.stringify(request.space_id)}. Use the space mapping the owner configured. ${refreshPublish} ${request.text}`;
   }
   const files = [request.audio, request.image].filter(Boolean);
-  if (request.locationMarker && request.location) {
-    body.message = [body.message, '現在地'].filter(Boolean).join('\n\n');
-  }
-  if (request.locationInMessage && request.location) {
-    body.message = [body.message, `【現在地】${JSON.stringify(request.location)}`].filter(Boolean).join('\n\n');
-  } else if ((request.locationMarker || request.inlineLocation) && request.location) {
-    // Muse sends hidden_prompt beside message or items for context scoped to one turn.
-    body.hidden_prompt = `Phone location for this turn (WGS84, captured_at in Unix seconds, accuracy in metres): ${JSON.stringify(request.location)}. Use it if relevant. Give place names unless coordinates are requested.`;
-  } else if (request.location) {
-    // Already queued by v22: the device may already hold a lease for this exact byte count.
-    const data = new TextEncoder().encode(JSON.stringify(request.location));
-    files.push({ mime: 'application/json', name: 'phone-location.json', data_base64: encodeBase64(data) });
-  }
-  const instructions = [request.suggestionContext, request.suggestionPrompt].filter(Boolean);
-  if (instructions.length) {
-    const note = [suggestionNoteStart(request.id), ...instructions, suggestionNoteEnd(request.id)].join('\n');
-    body.message = [body.message, note].filter(Boolean).join('\n\n');
+  if (request.chatContextById) {
+    body.message = [body.message, relayNoteStart(request.id)].filter(Boolean).join('\n\n');
+  } else {
+    if (request.locationMarker && request.location) {
+      body.message = [body.message, '現在地'].filter(Boolean).join('\n\n');
+    }
+    if (request.locationInMessage && request.location) {
+      body.message = [body.message, `【現在地】${JSON.stringify(request.location)}`].filter(Boolean).join('\n\n');
+    } else if ((request.locationMarker || request.inlineLocation) && request.location) {
+      body.hidden_prompt = `Phone location for this turn (WGS84, captured_at in Unix seconds, accuracy in metres): ${JSON.stringify(request.location)}. Use it if relevant. Give place names unless coordinates are requested.`;
+    } else if (request.location) {
+      // Older jobs may already have a lease for this exact byte count.
+      const data = new TextEncoder().encode(JSON.stringify(request.location));
+      files.push({ mime: 'application/json', name: 'phone-location.json', data_base64: encodeBase64(data) });
+    }
+    const instructions = [request.suggestionContext, request.suggestionPrompt].filter(Boolean);
+    if (instructions.length) {
+      const note = [relayNoteStart(request.id), ...instructions, suggestionNoteEnd(request.id)].join('\n');
+      body.message = [body.message, note].filter(Boolean).join('\n\n');
+    }
   }
   if (files.length) {
     if (request.audio || request.image) body.device = 'mcu-wearable';
@@ -431,7 +439,7 @@ export function createMachine(state, {now = Date.now, replySuggestionsEnabled = 
     if (user) {
       job.afterOwnUser = matches;
       if (!matches) return;
-      const text = removeSuggestionNote(bounded(payload.display_text || payload.text || payload.content, 10_000), job.request);
+      const text = removeRelayNote(bounded(payload.display_text || payload.text || payload.content, 10_000), job.request);
       if (text && job.request.audio) {
         const source = state.messages.find(m => m.id === job.request.id);
         if (source) {
@@ -560,6 +568,23 @@ export function createMachine(state, {now = Date.now, replySuggestionsEnabled = 
       || (messageId !== null && !job.museIds.includes(messageId))) return { location: null };
     return { location: fix, created_at: request.created_at, text: request.text, request_id: request.id };
   }
+  function readChatContext(id) {
+    const time = now();
+    const job = state.jobs.find(item => item.status === 'leased' && item.request.id === id);
+    const request = job?.request;
+    if (!request?.chatContextById || !job.deliveredAt || job.leaseUntil <= time || time - job.queuedAt > JOB_TTL_MS) {
+      fail(404, 'chat_context_unavailable');
+    }
+    const fix = request.location;
+    const age = fix ? time - fix.captured_at * 1000 : Infinity;
+    return {
+      request_id: request.id,
+      location: age >= 0 && age < 300_000 ? fix : undefined,
+      suggestion_mode: request.suggestion_mode,
+      suggestion_prompt: request.suggestionPrompt,
+      suggestion_context: request.suggestionContext,
+    };
+  }
   function publishMessage(message) {
     const index = state.messages.findIndex(item => item.id === message.id);
     const job = state.jobs.at(-1);
@@ -599,5 +624,5 @@ export function createMachine(state, {now = Date.now, replySuggestionsEnabled = 
     state.sonioxCalls.push(time);
   }
   function serialize() { state.streams = Object.fromEntries([...streamBuffers].map(([id,bytes])=>[id,encodeBase64(bytes)])); state.pending=Object.fromEntries(beforeAck); return state; }
-  return {state,sweep,addRequest,handleDeviceEvent,leaseNext,takeRequest,readChatLocation,publishMessage,publishReplySuggestions,setSpaces,upsertSpace,setProfile,snapshot,useSoniox,serialize};
+  return {state,sweep,addRequest,handleDeviceEvent,leaseNext,takeRequest,readChatLocation,readChatContext,publishMessage,publishReplySuggestions,setSpaces,upsertSpace,setProfile,snapshot,useSoniox,serialize};
 }

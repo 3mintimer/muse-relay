@@ -64,7 +64,9 @@ test('a finalized answer accepts late suggestions and only one concurrent silent
   const input = { id: 'plan', kind: 'chat', text: 'Plan my trip', created_at: 1, suggestion_mode: 'always' };
   await call('/v1/requests', env.RELAY_TOKEN, input);
   const { job } = await (await call('/device/jobs', env.DEVICE_TOKEN)).json();
-  await call('/device/jobs/plan/request', env.DEVICE_TOKEN);
+  env.MUSE_CHAT_CONTEXT = 'true';
+  assert.match((await (await call('/device/jobs/plan/request', env.DEVICE_TOKEN)).json()).message, /vm-publish-reply-suggestions\.py plan/);
+  assert.equal((await call('/v1/chat/context?request_id=plan', env.MUSE_TOKEN)).status, 404);
   const event = (event_id, type, body) => call('/device/events', env.DEVICE_TOKEN, { job_id: 'plan', session_id: job.session_id, event_id, type, body });
   await event('ack', 'muse_ack', { message_id: 'user', is_thread: true, session_id: job.session_id });
   await event('done', 'muse_event', { type: 'event', event: 'message.assistant', payload: { message_id: 'answer', reply_to_message_id: 'user', text: 'Take a train.' } });
@@ -92,7 +94,15 @@ test('a finalized answer accepts late suggestions and only one concurrent silent
   assert.equal(next.session_id, job.session_id);
   const packet = await call(`/device/jobs/${accepted.id}/request`, env.DEVICE_TOKEN);
   assert.equal(Number(packet.headers.get('content-length')), next.request_bytes);
-  assert.match((await packet.json()).message, /Take a train\./);
+  assert.equal((await packet.json()).message, accepted.text + '\n\n[[Muse Relay G2 ' + accepted.id + ']]');
+  const path = '/v1/chat/context?request_id=' + accepted.id;
+  assert.equal((await call(path, env.RELAY_TOKEN)).status, 401);
+  const context = await call(path, env.MUSE_TOKEN);
+  assert.equal(context.headers.get('cache-control'), 'no-store');
+  const metadata = await context.json();
+  assert.equal(metadata.request_id, accepted.id);
+  assert.equal(metadata.suggestion_mode, 'auto');
+  assert.match(metadata.suggestion_context, /Take a train\./);
 });
 
 test('live transcription is opt-in and requires the phone credential and upgrade before Soniox', async t => {
@@ -434,7 +444,9 @@ test('new chats include the fix in Muse text and media; earlier leases keep thei
     assert.equal(media.message, line);
     assert.deepEqual(media.items, [{ type: 'text', text: line }, { type: 'file', mime_type: mime, filename: 'sample', data_base64: 'AA==' }]);
   }
-  assert.equal(validateRequest({ ...input, locationInMessage: true }, false).locationInMessage, undefined);
+  const clientFlags = validateRequest({ ...input, locationInMessage: true, chatContextById: true }, false);
+  assert.equal(clientFlags.locationInMessage, undefined);
+  assert.equal(clientFlags.chatContextById, undefined);
   assert.deepEqual(buildMuseRequest(plain), { message: input.text, output_modality: 'text' });
   assert.deepEqual(validateRequest({ ...input, location: { ...location, latitude: 91 } }, false), plain);
   assert.equal(validateRequest({ ...input, kind: 'space', space_id: 'test', location }, false).location, undefined);
@@ -470,7 +482,7 @@ test('voice transcripts omit the sent fix even when ATOM cuts off the coordinate
   }
 });
 
-test('new chats deliver the fix directly and keep it off the legacy lookup route', async t => {
+test('Gadget chats keep location on the correct path across a context-mode change', async t => {
   const DB = new TestD1();
   t.after(() => DB.sqlite.close());
   await applyMigrations(DB);
@@ -504,9 +516,32 @@ test('new chats deliver the fix directly and keep it off the legacy lookup route
   assert.deepEqual(await get(), { location: null });
   now = 1_201_000;
   assert.equal((await event('done', 'error', {})).status, 200);
-  assert.equal((await call('/v1/requests', env.RELAY_TOKEN, { ...input, id: 'off', location: undefined })).status, 202);
-  await call('/device/jobs', env.DEVICE_TOKEN);
-  await call('/device/jobs/off/request', env.DEVICE_TOKEN);
+  env.MUSE_CHAT_CONTEXT = 'true';
+  env.GADGET_IMAGES_ENABLED = 'true';
+  const nextLocation = { ...location, captured_at: 1200 };
+  const image = { mime: 'image/png', name: 'sample.png', data_base64: 'AA==' };
+  const nextInput = { ...input, id: 'next', location: nextLocation, image };
+  assert.equal((await call('/v1/requests', env.RELAY_TOKEN, nextInput)).status, 202);
+  const { job: nextJob } = await (await call('/device/jobs', env.DEVICE_TOKEN)).json();
+  const contextPath = '/v1/chat/context?request_id=next';
+  assert.equal((await call('/v1/chat/context', env.MUSE_TOKEN)).status, 404);
+  assert.equal((await call(contextPath, env.MUSE_TOKEN)).status, 404);
+  const next = await call('/device/jobs/next/request', env.DEVICE_TOKEN);
+  assert.equal(Number(next.headers.get('content-length')), nextJob.request_bytes);
+  const message = 'Nearest station?\n\n[[Muse Relay G2 next]]';
+  assert.deepEqual(await next.json(), {
+    message, output_modality: 'text', session_id: nextJob.session_id, device: 'mcu-wearable',
+    items: [{ type: 'text', text: message }, { type: 'file', mime_type: image.mime, filename: image.name, data_base64: image.data_base64 }],
+  });
+  assert.deepEqual(await (await call(contextPath, env.MUSE_TOKEN)).json(), { request_id: 'next', location: nextLocation });
   assert.deepEqual(await get(), { location: null });
   assert.deepEqual(await get('?message_id=turn-id'), { location: null });
+  now += 150_000;
+  assert.equal((await call('/device/events', env.DEVICE_TOKEN, {
+    job_id: 'next', session_id: nextJob.session_id, event_id: 'next-hb', type: 'heartbeat',
+  })).status, 200);
+  now = 1_500_000;
+  assert.deepEqual(await (await call(contextPath, env.MUSE_TOKEN)).json(), { request_id: 'next' });
+  now = 1_531_000;
+  assert.equal((await call(contextPath, env.MUSE_TOKEN)).status, 404);
 });

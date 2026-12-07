@@ -60,7 +60,7 @@ G2Museのメッセージ形式を読み取れます。機能の基準として�
 | `space_id` | `kind:space` の場合の設定済みスペースID |
 | `audio` / `image` | Gadget方式の添付。Gistは後述の別ファイル参照 |
 
-チャット入力欄のピンと設定のスイッチは同じ共有設定を変更します（初期値はオフ）。アプリは送信時にキャッシュにある位置を使います。Gadget 中継は Muse の本文に「【現在地】」と位置の JSON を追記します。音声・写真では同じ本文をテキスト項目に入れます。Muse は電文から座標を直接読めます。Gist ハンドラーとカスタム中継にもリクエストの `location` が渡ります。 既存の中継を更新するには[経路別の手順](relay-setup.ja.md#relay-upgrade)を参照してください。
+チャット入力欄のピンと設定のスイッチは同じ共有設定を変更します（初期値はオフ）。アプリは送信時にキャッシュにある位置を使います。Gadget 中継の既定では、Muse の本文に「【現在地】」と位置の JSON を追記します。音声・写真では同じ本文をテキスト項目に入れます。[Gadget のチャットメタデータ](#gadget-chat-context) を有効にすると、Muse は位置を別途取得できます。Gist ハンドラーとカスタム中継にはリクエストの `location` が渡ります。
 
 Even Hub は送信が受理された時点の位置を、そのメッセージに紐づけてスマホの履歴キャッシュに保存します。送信した位置はピンをタップすると確認できます。G2 とスマホの通常表示には元の本文・文字起こしを使います。
 
@@ -457,6 +457,16 @@ ATOMはまず `POST /chat/subscribe` に同じ `{"session_id":"…"}` を渡し�
 メイン会話の親IDなし返信を時刻だけで推測しません。本文をATOMへ渡した後の切断は結果不明として扱い、自動再実行しません。同梱ATOMは対象外の履歴や大きなsnapshotを受信側で除き、対象のテキスト更新をまとめて送ります。1返信の可視テキスト上限はUTF-8で4KiBで、超過は `muse_response_text_too_large` として報告します。[公式の専用会話と購読順](https://github.com/facebookincubator/muse-gadget-sdk/blob/c3d58c66a02bfea44847e0345714507166656bed/linux/src/musegadget/service.py#L484)、[2系統のseq](https://github.com/facebookincubator/muse-gadget-sdk/blob/c3d58c66a02bfea44847e0345714507166656bed/linux/src/musegadget/service.py#L567)
 
 参照実装・配備手順: [server](server.ja.md)。物理機器の設定: [ATOM S3](atoms3.ja.md)。
+
+<a id="gadget-chat-context"></a>
+
+## Gadget のチャットメタデータ
+
+参考中継で `MUSE_CHAT_CONTEXT=true` を設定すると、新しく受理した Gadget のチャット（候補から選んだ返信を含む）の末尾に `[[Muse Relay G2 r_53bde8af]]` のような ID 行を付けます。SDK の `message` と音声・写真に伴うテキスト項目には、本人の発言と ID が入ります。座標と返信候補の指示は中継のジョブ内に保持します。設定変更前のジョブは、受理時の形式で送ります。
+
+Muse は回答の前に、中継の `MUSE_TOKEN` を使って `GET /v1/chat/context?request_id=r_53bde8af` を呼びます。応答は `request_id` と任意の `location`、`suggestion_mode`（`auto` または `always`）、`suggestion_prompt`（そのターンの候補作成指示）、`suggestion_context`（候補を選んで返信したときの元の回答）です。デバイスに配信済みで処理期限内のジョブだけを取得できます。取得から5分経った位置は省略し、応答はキャッシュしません。取得できない ID や ID の省略は 404 になります。
+
+Muse VM の設定後、新しく送るチャットで動作を確認してください。[設定手順](relay-setup.ja.md#gadget-chat-context)
 
 ## スペースのエクスポートと操作
 

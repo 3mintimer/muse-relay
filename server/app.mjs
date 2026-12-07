@@ -72,7 +72,8 @@ export async function createRelay(options) {
       const spaces = spaceExportRoute(req.method, path);
       const suggestionsId = replySuggestionsRequestId(req.method, path);
       const readLocation = req.method === 'GET' && path === '/v1/chat/location';
-      const muse = readLocation || spaces || (path === '/v1/profile' && req.method === 'PUT') || (path === '/v1/messages' && req.method === 'POST');
+      const readContext = req.method === 'GET' && path === '/v1/chat/context';
+      const muse = readContext || readLocation || spaces || (path === '/v1/profile' && req.method === 'PUT') || (path === '/v1/messages' && req.method === 'POST');
       const token = path.startsWith('/device/') ? config.deviceToken : muse ? config.museToken : config.relayToken;
       if (suggestionsId) await authenticateReplySuggestionsWriter(req.headers.authorization, config);
       else if (!equal(req.headers.authorization, `Bearer ${token}`)) fail(401, 'unauthorized');
@@ -93,6 +94,7 @@ export async function createRelay(options) {
         return send(res, 200, await atomic(() => recordFirmwareStatus(maintenance, data, now())));
       }
       if (readLocation) return send(res, 200, await atomic(() => machine.readChatLocation(url.searchParams.get('message_id'))));
+      if (readContext) return send(res, 200, await atomic(() => machine.readChatContext(url.searchParams.get('request_id'))));
       if (spaces?.kind === 'read') return send(res, 200, await atomic(() => exportSpaces(state.spaces)));
       if (req.method === 'POST' && path === '/v1/soniox-token') {
         if (!config.sonioxApiKey) fail(503, 'soniox_not_configured');
@@ -115,7 +117,8 @@ export async function createRelay(options) {
         }
         else if (req.method === 'POST' && path === '/v1/requests') {
           const value = validateRequest(body, config.imagesEnabled);
-          reply = [202, machine.addRequest(prepareMuseRequest(value, config.replySuggestionsEnabled), await fingerprint(value))];
+          const prepared = prepareMuseRequest(value, config.replySuggestionsEnabled, config.chatContextEnabled);
+          reply = [202, machine.addRequest(prepared, await fingerprint(value))];
         } else if (suggestionsId) reply = [200, machine.publishReplySuggestions(suggestionsId, body)];
         else if (req.method === 'GET' && path.startsWith('/v1/files/')) {
           const name = decodeURIComponent(path.slice('/v1/files/'.length)); if (!Object.hasOwn(state.files, name)) fail(404, 'file_not_found'); reply = [200, state.files[name]];

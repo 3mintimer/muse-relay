@@ -18,6 +18,7 @@ function configuration(env) {
     relayToken: env.RELAY_TOKEN, deviceToken: env.DEVICE_TOKEN, museToken: env.MUSE_TOKEN,
     sonioxApiKey: env.SONIOX_API_KEY, publicUrl: env.PUBLIC_URL,
     allowedOrigins: (env.ALLOWED_ORIGINS || '').split(',').map(value => value.trim()).filter(Boolean),
+    chatContextEnabled: env.MUSE_CHAT_CONTEXT === 'true',
     imagesEnabled: env.GADGET_IMAGES_ENABLED === 'true',
   });
 }
@@ -107,7 +108,8 @@ export function createWorker({ now = Date.now, fetchImpl = (...args) => globalTh
         const spaces = spaceExportRoute(request.method, path);
         const suggestionsId = replySuggestionsRequestId(request.method, path);
         const readLocation = request.method === 'GET' && path === '/v1/chat/location';
-        const muse = readLocation || spaces || (path === '/v1/profile' && request.method === 'PUT') || (path === '/v1/messages' && request.method === 'POST') || (path === '/admin/gc' && request.method === 'POST');
+        const readContext = request.method === 'GET' && path === '/v1/chat/context';
+        const muse = readContext || readLocation || spaces || (path === '/v1/profile' && request.method === 'PUT') || (path === '/v1/messages' && request.method === 'POST') || (path === '/admin/gc' && request.method === 'POST');
         const token = device ? config.deviceToken : muse ? config.museToken : config.relayToken;
         if (suggestionsId) await authenticateReplySuggestionsWriter(request.headers.get('authorization'), config);
         else if (!equal(request.headers.get('authorization'), `Bearer ${token}`)) fail(401, 'unauthorized');
@@ -126,9 +128,13 @@ export function createWorker({ now = Date.now, fetchImpl = (...args) => globalTh
         }
         const store = new D1StateStore(env.DB);
         const blobs = new R2Attachments(env.DB, env.BUCKET, now);
-        if (readLocation) {
+        if (readLocation || readContext) {
           const { state } = await store.load();
-          return response(200, createMachine(state, { now }).readChatLocation(url.searchParams.get('message_id')), headers);
+          const machine = createMachine(state, { now });
+          const result = readContext
+            ? machine.readChatContext(url.searchParams.get('request_id'))
+            : machine.readChatLocation(url.searchParams.get('message_id'));
+          return response(200, result, headers);
         }
         if (spaces?.kind === 'read') {
           const { state } = await store.load();
@@ -177,7 +183,7 @@ export function createWorker({ now = Date.now, fetchImpl = (...args) => globalTh
         if (request.method === 'POST' && path === '/v1/requests') {
           const validated = validateRequest(body, config.imagesEnabled);
           const hash = await fingerprint(validated);
-          const value = prepareMuseRequest(validated, config.replySuggestionsEnabled);
+          const value = prepareMuseRequest(validated, config.replySuggestionsEnabled, config.chatContextEnabled);
           const requestBytes = byteLength(JSON.stringify(buildMuseRequest(value)));
           // Fresh keys cannot resurrect an object removed by a concurrent collector.
           // An idempotent retry can leave an unreferenced upload for bounded GC.

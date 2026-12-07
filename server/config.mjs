@@ -17,6 +17,7 @@ export async function loadConfig() {
     sonioxApiKey: process.env.SONIOX_API_KEY || saved.sonioxApiKey,
     allowedOrigins: process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',').map(s => s.trim()).filter(Boolean) : saved.allowedOrigins || [],
     publicUrl: process.env.PUBLIC_URL || saved.publicUrl,
+    chatContextEnabled: process.env.MUSE_CHAT_CONTEXT === undefined ? saved.chatContextEnabled === true : process.env.MUSE_CHAT_CONTEXT === 'true',
     imagesEnabled: process.env.GADGET_IMAGES_ENABLED === 'true' || saved.imagesEnabled === true,
   };
 }

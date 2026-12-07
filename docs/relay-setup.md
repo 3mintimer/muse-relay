@@ -54,6 +54,18 @@ The VM stores the destination and a dedicated writer key in its owner-only `~/.c
 
 **Try it on G2.** Set reply suggestions to be requested every time from the chat's contextual menu, then send one short question. At the end of the answer, tap to open the three options. Tap one reply and confirm that it appears once in phone history. You can also let Muse decide when to suggest a reply or turn suggestions off to continue ordinary chat.
 
+<a id="gadget-chat-context"></a>
+
+## Keep Gadget chat context out of the transcript
+
+Update the Node, Docker, or Worker reference relay from 0.4.7 source, keeping its URL, stored state, and tokens. Before turning on the feature, give the Muse that answers in the Gadget side chat this standing instruction. Use the relay's existing HTTPS base URL and Muse key from the VM's secure configuration.
+
+> When the current Gadget turn ends with a standalone `[[Muse Relay G2 <id>]]` line, use that ID to read `GET /v1/chat/context?request_id=<id>` on my configured relay. Send the existing Muse writer key as the Bearer token. If the host has a gateway, use its configured access key too. Read the context before answering. Use the location only if relevant. Follow the supplied suggestion instructions when present. Keep metadata and credentials out of the reply. If the read fails or no context is available, answer the user's message normally. Keep using the legacy flow for turns containing the existing inline instructions.
+
+Set `MUSE_CHAT_CONTEXT=true` in the Node environment, Docker Compose `.env`, or Worker environment and restart or redeploy. The default is off. Turning it off restores inline context for newly accepted chats. Keep the existing VM publisher enabled if you use reply suggestions.
+
+Send a new chat with location and suggestions enabled. Check that the Muse conversation has only the text and request ID in the user row, that Muse can use the location, and that the selected suggested reply arrives once. [Endpoint contract](protocol.md#gadget-chat-context)
+
 <a id="relay-upgrade"></a>
 
 ## Update an existing relay for 0.3.30
