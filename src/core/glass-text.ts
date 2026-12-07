@@ -5,6 +5,9 @@ import { getTextWidth } from '@evenrealities/pretext';
 export const G2_LINE_HEIGHT = 27;
 export const G2_TEXT_LIMIT = 1000; // Also safe for startup/rebuild, not only upgrades.
 const SCREEN_WIDTH = 576;
+const LIST_ITEM_BYTE_LIMIT = 63; // G2's native limit is measured in UTF-8.
+const utf8 = new TextEncoder();
+const ellipsis = '…';
 
 export interface TextInsets {
   paddingLength?: number;
@@ -32,12 +35,14 @@ function hangulType(char: string): string {
   return '';
 }
 
-function graphemes(text: string): string[] {
-  if (segmenter) return Array.from(segmenter.segment(text), part => part.segment);
+function* graphemes(text: string): Generator<string> {
+  if (segmenter) {
+    for (const { segment } of segmenter.segment(text)) yield segment;
+    return;
+  }
   // Older WebViews: retain common combining, emoji/flag and Hangul clusters.
   // Intl.Segmenter remains the full Unicode grapheme implementation when available.
-  const result: string[] = [];
-  let previous = '', regionalCount = 0;
+  let cluster = '', previous = '', regionalCount = 0;
   for (const char of text) {
     const left = hangulType(previous || char), right = hangulType(char);
     const hangul = (left === 'L' && ['L', 'V', 'LV', 'LVT'].includes(right))
@@ -45,12 +50,15 @@ function graphemes(text: string): string[] {
       || (['LVT', 'T'].includes(left) && right === 'T');
     const joined = continuation.test(char) || char === '\u200d' || previous === '\u200d'
       || (regional.test(char) && regionalCount % 2 === 1) || hangul;
-    if (result.length && joined) result[result.length - 1] += char;
-    else result.push(char);
+    if (cluster && !joined) {
+      yield cluster;
+      cluster = '';
+    }
+    cluster += char;
     regionalCount = regional.test(char) ? regionalCount + 1 : 0;
     previous = char;
   }
-  return result;
+  if (cluster) yield cluster;
 }
 
 const cjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Bopomofo}\u3000-\u303f\uff00-\uffef]/u;
@@ -88,7 +96,7 @@ export function wrapLines(text: string, width = SCREEN_WIDTH): string[] {
   validWidth(width);
   const lines: string[] = [];
   for (const paragraph of text.replace(/\r\n?/g, '\n').split('\n')) {
-    const parts = graphemes(paragraph);
+    const parts = [...graphemes(paragraph)];
     if (!parts.length) { lines.push(''); continue; }
     let start = 0;
     while (start < parts.length) {
@@ -141,14 +149,35 @@ export function paginate(text: string, rows: number, width = SCREEN_WIDTH): stri
 export function excerpt(text: string, rows: number, width = SCREEN_WIDTH): string {
   const pages = paginate(text, rows, width);
   if (pages.length === 1) return pages[0];
-  const marker = '…';
-  const visible = graphemes(pages[0]);
+  const visible = [...graphemes(pages[0])];
   let length = pages[0].length;
   // A final blank row can consume the last available SDK character as a newline.
-  while (visible.length && length + marker.length > G2_TEXT_LIMIT) length -= visible.pop()!.length;
+  while (visible.length && length + ellipsis.length > G2_TEXT_LIMIT) length -= visible.pop()!.length;
   const lines = visible.join('').split('\n');
-  const last = graphemes(lines.pop() ?? '');
+  const last = [...graphemes(lines.pop() ?? '')];
   const prefix = lines.length ? `${lines.join('\n')}\n` : '';
-  while (last.length && widthOf(last.join('') + marker) > width) last.pop();
-  return prefix + last.join('') + marker;
+  while (last.length && widthOf(last.join('') + ellipsis) > width) last.pop();
+  return prefix + last.join('') + ellipsis;
+}
+
+/** One native list row, limited by both pixel width and UTF-8 byte length. */
+export function listExcerpt(text: string, width: number): string {
+  const parts: string[] = [];
+  let bytes = 0;
+  for (const part of graphemes(text)) {
+    const size = utf8.encode(part).byteLength;
+    if (bytes + size > LIST_ITEM_BYTE_LIMIT) break;
+    parts.push(part);
+    bytes += size;
+  }
+
+  const prefix = parts.join('');
+  if (prefix === text) {
+    const fitted = excerpt(prefix, 1, width);
+    if (utf8.encode(fitted).byteLength <= LIST_ITEM_BYTE_LIMIT) return fitted;
+  }
+
+  const suffixBytes = utf8.encode(ellipsis).byteLength;
+  while (bytes + suffixBytes > LIST_ITEM_BYTE_LIMIT) bytes -= utf8.encode(parts.pop()!).byteLength;
+  return excerpt(parts.join('') + ellipsis, 1, width);
 }

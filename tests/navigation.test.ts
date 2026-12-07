@@ -1,7 +1,7 @@
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { getTextWidth } from '@evenrealities/pretext';
-import { ImageRawDataUpdateResult, type EvenAppBridge, type EvenHubEvent } from '@evenrealities/even_hub_sdk';
+import { ImageRawDataUpdateResult, type EvenAppBridge, type EvenHubEvent, type ListContainerProperty } from '@evenrealities/even_hub_sdk';
 import { createController } from '../src/core/controller.ts';
 import { defaults } from '../src/core/config.ts';
 import { Glasses, glassBodyRows } from '../src/core/glasses.ts';
@@ -41,7 +41,7 @@ function fakeDisplay() {
   let eventHandler: ((event: EvenHubEvent) => void) | undefined;
   const frames: string[] = [], operations: string[] = [];
   const text = () => (page.textObject || []).map((item: any) => item.content || '').join('\n');
-  const items = () => (page.listObject || []).flatMap((item: any) => item.itemContainer?.itemName || []);
+  const items = (): string[] => (page.listObject || []).flatMap((item: ListContainerProperty) => item.itemContainer?.itemName || []);
   const recordFrame = () => frames.push(text());
   const bridge = {
     onEvenHubEvent(callback: (event: EvenHubEvent) => void) { eventHandler = callback; return () => { eventHandler = undefined; }; },
@@ -378,6 +378,48 @@ test('a space image download cannot replace a newer dashboard image with the sam
   await app.controller.loadSpaceImage('test-space', item.id);
   assert.equal(app.controller.state.snapshot.spaces[0]!.items[0]!.image?.name, 'current.png');
   assert.equal(app.sent.length, 0);
+});
+
+test('Gist news lists fit native UTF-8 labels and open the full selected item', async t => {
+  const snapshot = fixture();
+  const space = snapshot.spaces[0]!;
+  space.title = 'ニュース取得';
+  space.layout = 'list';
+  space.items = [
+    '全国の駅で年末に向けた混雑対策が始まり各社が臨時列車を増発へ',
+    '自治体が進める防災情報の多言語化に新たな地域の実証事業が参加',
+    '新型気象衛星が観測を開始し大雨の予測精度向上に向けた運用を試験',
+    '広がる再生可能エネルギー利用で地域の電力供給を支える事業が始動',
+    '地域の図書館が高齢者や子ども向けに新しい移動図書サービスを開始',
+  ].map((title, index) => ({ id: `news-${index}`, title, text: `ニュース本文 ${index + 1}` }));
+  const app = await appFixture(t, snapshot, false, {
+    relay: 'gist', gistId: '0123456789abcdef0123456789abcdef', githubToken: 'synthetic-navigation-test',
+  }, { messages: [], spaces: [] });
+  const rebuild = app.bridge.rebuildPageContainer;
+  t.mock.method(app.bridge, 'rebuildPageContainer', async (value: Parameters<typeof rebuild>[0]) => {
+    const lists: ListContainerProperty[] = value.listObject ?? [];
+    const labels = lists.flatMap(list => list.itemContainer?.itemName ?? []);
+    if (labels.some(label => Buffer.byteLength(label, 'utf8') > 63)) return false;
+    return rebuild(value);
+  });
+
+  await app.controller.refresh();
+  await app.controller.showSpace(space.id);
+  const labels = app.items();
+  assert.equal(labels.length, 5);
+  labels.forEach((label, index) => {
+    assert.ok(label.endsWith('…'));
+    assert.ok(space.items[index]!.title.startsWith(label.slice(0, -1)));
+  });
+
+  app.emit({ listEvent: { containerID: 3, currentSelectItemIndex: 2 } });
+  const item = space.items[2]!;
+  await until(() => app.text().includes(item.text), 'tap opens the selected news item');
+  assert.ok(bodyGeometry(app).body.content.replaceAll('\n', '').includes(item.title));
+  assert.equal(app.sent.length, 0, 'a read-only item does not send a request');
+  app.emit({ sysEvent: { eventType: 3 } });
+  await until(() => app.items().length === 5, 'double-tap returns to the news list');
+  assert.deepEqual(app.items(), labels);
 });
 
 test('space lists operate buttons, sliders and choices with explicit sends and local cancel',async t=>{

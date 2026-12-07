@@ -2,7 +2,7 @@ import { waitForEvenAppBridge, CreateStartUpPageContainer, RebuildPageContainer,
 import { getAdvW } from '@evenrealities/pretext';
 import type { AppState, Attachment } from './types';
 import { glassImageTiles, imageBytes, MOTION_FRAME_MS, MOTION_SIZE, resizeImage, type GlassImageTile } from './media';
-import { excerpt, G2_LINE_HEIGHT, lineBudget, wrapLines } from './glass-text';
+import { excerpt, G2_LINE_HEIGHT, lineBudget, listExcerpt, wrapLines } from './glass-text';
 
 export interface GlassMenuItem { itemID:number; itemName:string; }
 export interface GlassTextStyle { bodyColor?:1|4; input?:string; }
@@ -35,7 +35,7 @@ export function glassBodyRows(footer: string, input?: string): number {
 }
 
 function glassListLabel(item: string, width: number): string {
-  return excerpt(Array.from(item).slice(0, 64).join(''), 1, width - 24);
+  return listExcerpt(item, width - 24);
 }
 
 // Missing glyphs appear as placeholders. Sending a row requires every glyph of its original text.

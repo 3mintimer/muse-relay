@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getTextWidth, measureTextWrap } from '@evenrealities/pretext';
-import { G2_LINE_HEIGHT, G2_TEXT_LIMIT, lineBudget, wrapLines, paginate, excerpt } from '../src/core/glass-text.ts';
+import { G2_LINE_HEIGHT, G2_TEXT_LIMIT, lineBudget, wrapLines, paginate, excerpt, listExcerpt } from '../src/core/glass-text.ts';
 
 test('row budgets use the actual inner viewport and wrapping uses proportional G2 metrics', () => {
   assert.equal(G2_LINE_HEIGHT, 27);
@@ -59,4 +59,18 @@ test('excerpts signal omitted content within the same row, pixel and SDK limits'
   assert.ok(excerpt(' '.repeat(999) + '\n\nx', 2).length <= G2_TEXT_LIMIT, 'ellipsis also fits after a full-size page ending in a blank row');
   assert.throws(() => paginate('text', 0), /rows/);
   assert.throws(() => wrapLines('text', 0), /width/);
+});
+
+test('list labels fit the native UTF-8 limit without splitting graphemes', () => {
+  const japanese = '日'.repeat(21);
+  assert.equal(listExcerpt(japanese, 552), japanese);
+  assert.equal(listExcerpt(japanese + 'A', 552), '日'.repeat(20) + '…');
+  assert.equal(listExcerpt('i'.repeat(63), 552), 'i'.repeat(63));
+  assert.equal(listExcerpt('i'.repeat(62) + '\n', 552), 'i'.repeat(60) + '…');
+  const prefix = '日'.repeat(19) + 'ii';
+  assert.equal(listExcerpt(prefix + 'e\u0301日', 552), prefix + '…');
+  assert.equal(listExcerpt(prefix + '👍🏽日', 552), prefix + '…');
+
+  const wide = listExcerpt('Wide Latin letters ' + 'W'.repeat(20), 180);
+  assert.ok(wide.endsWith('…') && getTextWidth(wide) <= 180);
 });
