@@ -581,5 +581,20 @@
   "Copied. Paste it into your Muse chat.": "已复制。请粘贴到与 Muse 的聊天中。",
   "Select the request text to copy it.": "请选择请求文本并复制。",
   "Before setup, copy the request to your usual Muse chat.": "设置连接前，可将请求复制并粘贴到平时使用的 Muse 聊天中。",
-  "You have an unsent draft. Clear it first or copy this request.": "你有未发送的草稿。请先清空草稿，或复制此请求。"
+  "You have an unsent draft. Clear it first or copy this request.": "你有未发送的草稿。请先清空草稿，或复制此请求。",
+  "Widget update alerts": "小组件更新提醒",
+  "Set up widget alerts": "设置小组件提醒",
+  "Check alert setup": "检查提醒设置",
+  "Copy alert key": "复制提醒密钥",
+  "Alert key": "提醒密钥",
+  "Queue a test alert": "发送测试提醒",
+  "Turn off widget alerts": "关闭小组件提醒",
+  "Widget alerts turned off.": "已关闭小组件提醒。",
+  "Glasses linked. You can queue a test alert.": "已关联眼镜，可以发送测试提醒。",
+  "Alert setup saved. Enable notifications in the Even app and close Muse Relay to link your glasses.": "已保存提醒设置。在 Even 应用中允许通知并关闭 Muse Relay，即可关联眼镜。",
+  "Key copied. Save it in your Muse secret settings.": "已复制密钥。请将其保存到 Muse 的机密设置中。",
+  "Test alert queued. Close Muse Relay and check your glasses.": "测试提醒已排队。请关闭 Muse Relay，并在眼镜上查看。",
+  "Allow Muse Relay notifications in the Even app and add the key to your Muse secret settings. Alerts appear on your glasses.": "在 Even 应用中允许 Muse Relay 通知，并将密钥添加到 Muse 的机密设置。提醒将出现在眼镜上。",
+  "Could not set up widget alerts. Check the connection and notification settings.": "无法设置小组件提醒。请检查连接和通知设置。",
+  "Set up widget alerts in Settings → Dashboard widget. When an alert arrives on G2, open Muse Relay to sync the Dashboard.": "在“设置 → 仪表板小组件”中设置更新提醒。G2 收到提醒后，打开 Muse Relay 同步仪表板。"
 }

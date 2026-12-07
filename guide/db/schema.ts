@@ -24,3 +24,14 @@ export const feedbackLimits = sqliteTable('feedback_limits', {
   count: integer('count').notNull(),
   expiresAt: integer('expires_at').notNull(),
 }, table => [index('feedback_limits_expiry').on(table.expiresAt)]);
+
+export const widgetNotifications = sqliteTable('widget_notifications', {
+  binding: text('binding').primaryKey().notNull(),
+  writer: text('writer').unique().notNull(),
+  recipient: text('recipient').unique(),
+  language: text('language').notNull(),
+  expiresAt: integer('expires_at').notNull(),
+  lastRevision: integer('last_revision').notNull().default(0),
+  pendingId: text('pending_id'),
+  pendingUntil: integer('pending_until').notNull().default(0),
+}, table => [index('widget_notifications_expiry').on(table.expiresAt)]);

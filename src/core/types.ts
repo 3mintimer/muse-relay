@@ -121,6 +121,7 @@ export interface AppState {
   notice: string;
   lastSync?: number;
   widgetStatus?: { status: 'syncing' | 'ready' | 'empty' | 'error' | 'storage-error'; title?: string };
+  widgetNotificationsConfigured?: boolean;
   readIds: string[];
   hiddenIds: string[];
   selectedSpaceIds: string[];
@@ -137,6 +138,10 @@ export interface AppController {
   saveSettings(settings: Settings): Promise<void>;
   syncWidget(): Promise<void>;
   saveWidgetReadKey(key: string): Promise<void>;
+  configureWidgetNotifications(): Promise<boolean>;
+  widgetNotificationKey(): string;
+  testWidgetNotification(): Promise<void>;
+  disableWidgetNotifications(): Promise<void>;
   importMotion(kind:MotionKind, files:File[]):Promise<void>;
   useRelayMotion(kind:MotionKind):void;
   reloadSettings(): Promise<void>;

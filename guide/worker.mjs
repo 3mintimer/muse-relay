@@ -1,4 +1,5 @@
 import { handleFeedback } from './feedback.mjs';
+import { handleWidgetNotification, widgetNotificationApi, widgetNotificationPoll } from './widget-notifications.mjs';
 import { isGuidePage, languageFromUrl, languageHref } from './web/language.js';
 
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; manifest-src 'self'";
@@ -25,6 +26,10 @@ export function createGuide(assets = embeddedAssets) {
     async fetch(request, env) {
       const url = new URL(request.url), path = url.pathname;
       if (path === '/api/feedback') return finish(await handleFeedback(request, env), request.method);
+      if (path === widgetNotificationApi || path === widgetNotificationPoll ||
+          (path === '/widget/status.json' && request.method === 'GET' && url.searchParams.has('binding'))) {
+        return finish(await handleWidgetNotification(request, env, url), request.method);
+      }
       const page = isGuidePage(path);
       const language = languageFromUrl(url);
       const name = page ? languageHref(language) + 'index.html' : path;

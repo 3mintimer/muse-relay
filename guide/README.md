@@ -48,7 +48,7 @@ The same-page language switch preserves the theme, selected relay, voice mode, i
 | `localized-html.mjs` | Build-time rendering of the same template into every supported language |
 | `routes.test.mjs` | Locale contracts, dictionary completeness, translated HTML, and route/cache compatibility |
 
-Call `await prepareLocale(code)` before using `messageFor(key, code)` or switching the active dictionary. `setLocale`, `getLocale`, and `t` retain the shared interaction API. Each non-English dictionary covers the full canonical set in `messages.js` (currently 504 messages), including ARIA labels, examples, errors, and AI instructions. Keep numbered `{0}` placeholders and protocol identifiers unchanged. Space-creation instructions must request content in the selected language.
+Call `await prepareLocale(code)` before using `messageFor(key, code)` or switching the active dictionary. `setLocale`, `getLocale`, and `t` retain the shared interaction API. Each non-English dictionary covers the full canonical set in `messages.js`, including ARIA labels, examples, errors, and AI instructions. Keep numbered `{0}` placeholders and protocol identifiers unchanged. Space-creation instructions must request content in the selected language.
 
 Put `data-i18n` only on text-only elements; the build rejects nested markup under this hook. Do not translate user-entered feedback. English and other non-Japanese pages link to canonical English `.md` files. Japanese pages use `.ja.md` only for paths listed in `i18n.js`; other references keep their canonical URL. The build generates each language's HTML in the asset map from one template. Do not maintain translated HTML copies.
 
@@ -120,7 +120,7 @@ The maintainer creates, syncs, and deploys the Site. This public source contains
 
 1. Copy this `guide/` into the registered Site's checkout. Preserve that checkout's `.openai/hosting.json`.
 2. Use a Worker manifest without `static`, and bind D1 as `DB`. Unused R2 is `null`.
-3. Set `FEEDBACK_RATE_SECRET` as a Sites secret: a random value of at least 32 characters. Do not include it in browser assets, source, or build output.
+3. Set `FEEDBACK_RATE_SECRET` as a server-side Sites secret with a random value of at least 32 characters. The feedback form and Widget alert setup use separate rate limit buckets.
 4. In the checkout, run `npm ci`, `npm test`, and `npm run build`, then deploy through the normal Sites workflow.
 
 The build first reads `.openai/hosting.json` in the working directory, then beside the build script. If neither exists, it uses `hosting.example.json` with `{d1:"DB",r2:null}`. Existing fields such as `project_id` are preserved. An example-only build has no Site ID and is not ready for production deployment.

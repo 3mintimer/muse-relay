@@ -21,6 +21,7 @@ import { ReplyPoll } from './reply-poll';
 import { matchesSpaceAction, sliderValue } from '../../protocol/space-controls.mjs';
 import { chatEntries, chatExchange, unreadMessageIds, chatText, displayableMuseReply, type SentChat } from './chat';
 import { directWidget, WidgetSync, widgetSource } from './widget';
+import { WidgetNotifications } from './widget-notifications';
 import { WIDGET_DISPLAY_KEY, WIDGET_KEY_PATTERN, WIDGET_READ_KEY } from '../../protocol/widget.mjs';
 
 const HEAD_END_GRACE_MS = 1000;
@@ -209,6 +210,13 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
     read: () => glasses.readStorage(WIDGET_DISPLAY_KEY),
     write: value => glasses.writeStorage(WIDGET_DISPLAY_KEY, value),
   }, status => { state.widgetStatus = status; emit(); });
+  const widgetNotifications = new WidgetNotifications(glasses);
+  async function updateWidgetNotifications<T>(action: () => Promise<T>): Promise<T> {
+    if (!detectNativeHost()) throw new Error(text('Even アプリで Muse Relay を開いてください。', 'Open Muse Relay in the Even app.'));
+    try { return await action(); }
+    catch { throw new Error(text('更新通知を設定できませんでした。通信と通知設定を確認してください。', 'Could not set up widget alerts. Check the connection and notification settings.')); }
+    finally { state.widgetNotificationsConfigured = !!widgetNotifications.key; emit(); }
+  }
   function configureWidget() {
     if (directWidget || !nativeHost || state.persistence === 'loading') return;
     widgetSync.configure(widgetSource(state.settings), !disposed && !document.hidden);
@@ -524,6 +532,11 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
     }
     syncLocation();
     persistenceReady=result.writable;state.persistence=result.mode;state.settingsLoadFailed=result.failed;
+    if (nativeHost && !directWidget) {
+      await widgetNotifications.restore().catch(() => {});
+      if (generation !== settingsGeneration) return;
+      state.widgetNotificationsConfigured = !!widgetNotifications.key;
+    }
     configureWidget();
     raise.reset();fire(syncImu());
     document.documentElement.dataset.evenTheme=state.settings.theme;syncProfileAvatar();syncMotions();emit();armPoll(0);
@@ -1516,6 +1529,10 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
       try { await glasses.writeStorage(WIDGET_READ_KEY, key); }
       catch { throw new Error(text('ウィジェットの設定を Even アプリに保存できませんでした。', 'Could not save widget settings in the Even app.')); }
     },
+    configureWidgetNotifications: () => updateWidgetNotifications(() => widgetNotifications.enable(resolveLocale(state.settings.language))),
+    widgetNotificationKey: () => widgetNotifications.key,
+    testWidgetNotification: () => updateWidgetNotifications(() => widgetNotifications.test()),
+    disableWidgetNotifications: () => updateWidgetNotifications(() => widgetNotifications.disable()),
     reloadSettings:()=>guarded(loadSettings),
     async checkConnection(settings=state.settings){return guarded(async()=>makeRelay(validateSettings({...settings,voice:'muse'})).read());},
     async setChatDestination(destination){await guarded(async()=>{
@@ -1609,6 +1626,7 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
       await stopRecording(true);
       if (directWidget && nativeHost) await api.saveWidgetReadKey('');
       await persistSettings({...defaults,theme:state.settings.theme,language:state.settings.language},true);
+      if (!directWidget && nativeHost && widgetNotifications.hasSetup) await api.disableWidgetNotifications();
     });},
   };
   async function startGlasses(){

@@ -1,0 +1,245 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "47b389a0-0b46-4ae7-86f9-4f236792a737",
+  "prevId": "22b97f67-3eb9-48cb-b175-22f36d43a292",
+  "tables": {
+    "feedback_limits": {
+      "name": "feedback_limits",
+      "columns": {
+        "bucket": {
+          "name": "bucket",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "count": {
+          "name": "count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "feedback_limits_expiry": {
+          "name": "feedback_limits_expiry",
+          "columns": [
+            "expires_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "feedback_receipts": {
+      "name": "feedback_receipts",
+      "columns": {
+        "receipt": {
+          "name": "receipt",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "message": {
+          "name": "message",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "share": {
+          "name": "share",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'new'"
+        },
+        "issue_url": {
+          "name": "issue_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "feedback_receipts_created": {
+          "name": "feedback_receipts_created",
+          "columns": [
+            "created_at"
+          ],
+          "isUnique": false
+        },
+        "feedback_receipts_status_created": {
+          "name": "feedback_receipts_status_created",
+          "columns": [
+            "status",
+            "created_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "feedback_kind": {
+          "name": "feedback_kind",
+          "value": "\"feedback_receipts\".\"kind\" IN ('idea', 'problem', 'question')"
+        },
+        "feedback_share": {
+          "name": "feedback_share",
+          "value": "\"feedback_receipts\".\"share\" IN (0, 1)"
+        },
+        "feedback_message_length": {
+          "name": "feedback_message_length",
+          "value": "length(\"feedback_receipts\".\"message\") BETWEEN 10 AND 4000"
+        },
+        "feedback_status": {
+          "name": "feedback_status",
+          "value": "\"feedback_receipts\".\"status\" IN ('new', 'reviewed', 'issue', 'closed')"
+        },
+        "feedback_issue_consent": {
+          "name": "feedback_issue_consent",
+          "value": "\"feedback_receipts\".\"issue_url\" IS NULL OR \"feedback_receipts\".\"share\" = 1"
+        }
+      }
+    },
+    "widget_notifications": {
+      "name": "widget_notifications",
+      "columns": {
+        "binding": {
+          "name": "binding",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "writer": {
+          "name": "writer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "recipient": {
+          "name": "recipient",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "language": {
+          "name": "language",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "last_revision": {
+          "name": "last_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "pending_id": {
+          "name": "pending_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "pending_until": {
+          "name": "pending_until",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "widget_notifications_writer_unique": {
+          "name": "widget_notifications_writer_unique",
+          "columns": [
+            "writer"
+          ],
+          "isUnique": true
+        },
+        "widget_notifications_recipient_unique": {
+          "name": "widget_notifications_recipient_unique",
+          "columns": [
+            "recipient"
+          ],
+          "isUnique": true
+        },
+        "widget_notifications_expiry": {
+          "name": "widget_notifications_expiry",
+          "columns": [
+            "expires_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

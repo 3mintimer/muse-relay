@@ -7,6 +7,12 @@
         "localStorage": "muse-relay-widget-display"
       },
       "required": true
+    },
+    "notificationBinding": {
+      "type": "string",
+      "source": {
+        "localStorage": "muse-relay-widget-notification-binding"
+      }
     }
   },
   "interval": {
@@ -17,14 +23,22 @@
     "endpoint": "https://muse-relay-guide.spicy-cup-4319.chatgpt.site/widget/status.json",
     "request": {
       "method": "GET",
-      "url": "https://muse-relay-guide.spicy-cup-4319.chatgpt.site/widget/status.json"
+      "url": "https://muse-relay-guide.spicy-cup-4319.chatgpt.site/widget/status.json",
+      "query": {
+        "binding": { "from": "config.notificationBinding" }
+      }
     },
     "responseMap": {
       "ready": "$.ready"
     }
   },
+  "notify": {
+    "interval": 60,
+    "endpoint": "https://muse-relay-guide.spicy-cup-4319.chatgpt.site/widget/notifications"
+  },
   "defaultData": {
     "config": {
+      "notificationBinding": "",
       "display": [
         "Muse Relay",
         "• Next train 09:18",

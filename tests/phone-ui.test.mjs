@@ -158,11 +158,13 @@ test('a separate widget feed saves through the phone settings and keeps its key 
     visualViewport.dispatchEvent(new Event('resize'));
   });
   const sync = button('ウィジェットを同期');
+  const alerts = button('更新通知を設定');
   const guide = group.getByRole('link', { name: 'ウィジェットの設定と Muse への依頼' });
   await swipeToControl(touch, guide);
   await swipeToControl(touch, url);
   await swipeToControl(touch, guide);
   assert.ok(await sync.isDisabled());
+  assert.ok(await alerts.isDisabled());
   const save = button('設定を保存');
   assert.ok(await save.evaluate(control => {
     const { left, top, width, height, bottom } = control.getBoundingClientRect();
@@ -175,6 +177,10 @@ test('a separate widget feed saves through the phone settings and keeps its key 
   await group.locator('summary').tap();
   assert.equal(await url.inputValue(), 'https://widget.example.com/feed');
   assert.equal(await key.inputValue(), 'synthetic-widget-read-key');
+  const alertPoint = await swipeToControl(touch, alerts);
+  assert.ok(await alerts.isEnabled());
+  await page.touchscreen.tap(alertPoint.x, alertPoint.y);
+  await page.getByRole('alert').filter({ hasText: 'Even アプリで Muse Relay を開いてください。' }).waitFor();
   await url.fill('https://widget.example.com/other');
   await page.waitForFunction(() => document.querySelector('#setting-widgetToken')?.value === '');
   assert.equal(await key.inputValue(), '');
@@ -693,6 +699,7 @@ test('the update notice can be read, copied and sent as a normal chat draft', { 
   await page.getByRole('heading', { name: `Muse Relay 0.4.1 から ${app.version} へ`, exact: true }).waitFor();
   assert.ok(request.startsWith(`現在 Muse Relay ${app.version} を使っています。一般公開版 0.4.1`));
   assert.match(request, /GET \/v1\/chat\/context/);
+  assert.match(request, /更新通知 API/);
   assert.match(request, /docs\/widgets\.ja\.md/);
   const copy = button('依頼文をコピー');
   const pane = page.locator('.app-scroll');

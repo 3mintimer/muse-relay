@@ -2,7 +2,7 @@
 
 English · [日本語](widgets.ja.md)
 
-Use Muse Relay 0.4.9 Beta and Even Realities App 2.5.0 or later. Muse publishes one document to a source you control. The G2 Dashboard shows a Card and an Expanded view of that document.
+Use Even Realities App 2.5.0 or later. Muse publishes one document to a source you control. The G2 Dashboard shows a Card and an Expanded view. Widget update alerts are available from Muse Relay 0.4.12 Beta.
 
 ## Connect a source
 
@@ -17,7 +17,24 @@ Use Muse Relay 0.4.9 Beta and Even Realities App 2.5.0 or later. Muse publishes 
 3. Select **Sync widget**. Once synced, return to the G2 Dashboard, open **Add widget** in the Even app, and add **Muse Relay**. Open the Card to check Expanded as well.
 4. Give Muse the schedule and content you want. For example, ask it to update your commute forecast at 07:30 on weekdays. Muse needs access to the writer on the machine that will run the update.
 
-The shared Beta syncs your source when you open Muse Relay and every 60 seconds while it is in view. The Dashboard uses the result cached in the Even app. If Muse Relay is closed, open it and wait for sync before returning to the Dashboard for new content. The required fixed Widget endpoint returns a static readiness response from the setup guide. It receives no source URL, credentials or published content. [Even Hub Widget fetch and settings behavior](https://hub.evenrealities.com/docs/build/widgets)
+The shared Beta syncs your source when you open Muse Relay and every 60 seconds while it is in view. The Dashboard uses the result cached in the Even app. Even Hub fixes the Widget data URL at packaging time. The manifest can send saved settings as request parameters, and Muse Relay uses that mapping to pair alerts. Your Gist or HTTPS feed stays on its current host. [Even Hub Widget fetch and settings behavior](https://hub.evenrealities.com/docs/build/widgets)
+
+## Get an alert when Muse publishes an update
+
+1. In the installed Beta, set up the source and sync it once. In **Settings → Dashboard widget**, tap **Set up widget alerts**. Copy the alert key and store it as `MUSE_WIDGET_NOTIFY_KEY` in the secret settings used by your Muse publisher.
+2. In the Even app, allow Muse Relay notifications. If you skipped the prompt, go to **Settings → General → Notifications → Glasses**, enable **Glasses notifications**, then enable **Muse Relay** in **Sources → Plugins**. Enable **Display → Notification pop-ups** for the on-glasses pop-up.
+3. Close Muse Relay and leave the Even app running with G2 connected. Return to **Check alert setup** to confirm the link, or queue a test alert and close Muse Relay to check G2. The Widget can be off the Dashboard during alert delivery.
+4. After an alert, open Muse Relay in Even Hub. It syncs your source, and you can return to the Dashboard when sync completes.
+
+Use **Turn off widget alerts** to revoke the key and clear the pending alert. If you change phones, accounts or glasses, turn off widget alerts and set up a new key. Update the key in your publisher as well. [Even Hub notification permissions and timing](https://hub.evenrealities.com/docs/build/notifications)
+
+### Alert API for Muse
+
+Have Muse send the alert after it successfully publishes a change worth notifying you about. This is the same step for Gist, reference relays and custom HTTPS. Send `PUT /api/widget-notification` on the setup guide host with `Authorization: Bearer <MUSE_WIDGET_NOTIFY_KEY>` and `Content-Type: application/json`. The JSON is `{"updatedAt": 1796688000000}`. Use the actual publication time in Unix milliseconds and reuse that timestamp if you retry the same update.
+
+Keep Widget content, the source URL and relay credentials in your existing publication path. The alert service keeps one pending alert per setup for up to two hours. Additional updates during that window share the pending alert. The phone polls about every 60 seconds while the Even app is running and permissions are enabled. The app can defer delivery until you exit an active Plugin experience. Acknowledgment records handoff to the glasses. [Alert endpoint](https://muse-relay-guide.spicy-cup-4319.chatgpt.site/api/widget-notification)
+
+HTTP 200 returns `{"queued":true}` for a newer revision or `{"queued":false}` for a retry or older revision. HTTP 404 means the setup is absent or expired. Reuse the same timestamp after a timeout or temporary server error. A setup expires after 90 days without another successful update or setup check. [Privacy notice](../PRIVACY.md)
 
 ## Publishing contract
 
@@ -49,7 +66,7 @@ To check an update, publish a distinctive sample, verify sync in Muse Relay, the
 
 ## Personal build with native polling
 
-Use this route when you want the Dashboard to fetch while the Muse Relay page is closed. The Even app must still be running, and its phone must be able to reach your HTTPS host. The packer fixes the endpoint in your own Private EHPK.
+Use this route when you want the Dashboard to fetch while the Muse Relay page is closed. The Widget must be on the Dashboard. Keep the Even app running and the phone able to reach your HTTPS host. The packer fixes the endpoint in your own Private EHPK. The Even app keeps the last successful display if the fetch fails or the app stops. [Even Hub refresh behavior](https://hub.evenrealities.com/docs/build/widgets#data-and-refresh-behavior)
 
 1. On a reference relay, set `WIDGET_READ_SHA256` to the lowercase SHA-256 of a dedicated random read key. For example, use 32 random bytes represented as 64 hex characters, and hash the text without its trailing newline. The key is separate from your relay, Muse, device and hosting keys.
 2. Build for your own Even Hub app identity. The endpoint must accept the native POST directly. For a sign-in gated host, use a phone-reachable HTTPS endpoint under your control that exposes the read-key-protected route.

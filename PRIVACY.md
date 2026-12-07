@@ -1,6 +1,6 @@
 # Privacy notice
 
-Updated: 2026-11-22
+Updated: 2026-12-08
 
 Muse Relay is an EvenHub app that connects your phone and Even G2 to a relay you configure. The source includes optional relay and ATOM S3 implementations. The project does not supply a shared relay for all users. You provide the relevant accounts, servers, credentials, and Muse-side processing.
 
@@ -35,6 +35,8 @@ The reference relay retains up to 100 messages and attachments that remain refer
 ## Permissions and other services
 
 The setup guide opens in a browser. Its links carry only the selected help section. If you choose to send feedback, the guide stores your message, category, sharing choice, receipt number and submission time in its own database. The form accepts submissions without an account. Sharing an anonymized summary in a public issue is opt-in. The guide removes submissions older than 90 days when it next processes feedback or the maintainer runs cleanup. Keep your receipt for removal requests. [Feedback handling](docs/feedback.md)
+
+If you set up Widget update alerts, the guide's alert service stores a hash derived from the alert key, a hash of the opaque Even Hub recipient ID, the notification language, and an update timestamp and delivery state. The rate limit uses a daily keyed hash of the connection address. Muse sends an update timestamp using the dedicated alert key. Widget content and source connection settings stay with your chosen source. Turn off widget alerts in Muse Relay to delete the setup and any pending alert. A pending alert is eligible for up to two hours. Inactive setups expire after 90 days and expired rows are removed during later setup requests. [Widget update alerts](docs/widgets.md#get-an-alert-when-muse-publishes-an-update)
 
 The app requests network access, the selected G2 or phone microphone, and photo/camera access for explicit image operations. The location permission supports optional sharing with chat. See the [0.3.30 permission manifest](https://github.com/3mintimer/muse-relay/blob/v0.3.30-beta.1/app.json).
 

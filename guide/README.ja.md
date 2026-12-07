@@ -36,7 +36,7 @@ JavaScriptが動く場合は、同じページ内で言語を切り替えて入�
 | `localized-html.mjs` | 同じHTML原本から各言語の配信用HTMLを生成 |
 | `routes.test.mjs` | 言語契約・辞書・翻訳済みHTML・経路とキャッシュの互換性 |
 
-`messageFor(key, code)` の使用や辞書の切替前に、`await prepareLocale(code)` を呼びます。操作側は共通の `setLocale`・`getLocale`・`t` を使います。英語以外の辞書は `messages.js` の全キー（現在504項目）を揃え、ARIA・画面例・エラー・AI依頼文も翻訳します。`{0}` 等の番号やAPI識別子を保持し、仕様のJSONを置換対象にしません。スペース作成の依頼文では、選択言語で内容を作るよう指定します。
+`messageFor(key, code)` の使用や辞書の切替前に、`await prepareLocale(code)` を呼びます。操作側は共通の `setLocale`・`getLocale`・`t` を使います。英語以外の辞書は `messages.js` の全キーを揃え、ARIA・画面例・エラー・AI依頼文も翻訳します。`{0}` 等の番号やAPI識別子を保持し、仕様のJSONを置換対象にしません。スペース作成の依頼文では、選択言語で内容を作るよう指定します。
 
 `data-i18n` はテキストだけの要素に付けます。子要素がある場合はビルドで検出します。利用者の入力は翻訳しません。日本語資料があるGitHubリンクだけを `i18n.js` の一覧で `.ja.md` へ切り替え、他言語と日本語版がない資料は英語canonicalの `.md` を使います。各言語のHTMLは同じ原本からビルド時に生成し、別々に管理しません。
 
@@ -108,7 +108,7 @@ Sitesの作成・同期・配備は保守担当者が行います。この公開
 
 1. 登録済みSiteのcheckoutへ、この `guide/` の内容を置きます。checkoutの `.openai/hosting.json` は維持します。
 2. manifestはWorker形式（`static` を指定しない）とし、D1 bindingを `DB` にします。未使用のR2は `null` です。
-3. `FEEDBACK_RATE_SECRET` をSitesのsecretへ設定します。ランダムな32文字以上で、ブラウザー・ソース・ビルド出力へ入れません。
+3. ランダムな32文字以上の `FEEDBACK_RATE_SECRET` をSitesのサーバー側secretに設定します。フィードバック受付とウィジェット更新通知の登録は別々の回数上限を使います。
 4. checkout内で `npm ci` → `npm test` → `npm run build`。成果物をSitesの通常手順で配備します。
 
 ビルドは実行ディレクトリの `.openai/hosting.json` を優先し、次にビルドスクリプトと同じディレクトリのmanifestを探します。どちらもなければ `hosting.example.json` の `{d1:"DB",r2:null}` を使います。既存の `project_id` などのフィールドは保持します。例だけの成果物にはSite IDがないため、そのまま本番配備しません。

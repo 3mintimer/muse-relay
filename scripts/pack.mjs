@@ -50,6 +50,7 @@ try {
     widget.data = { interval, endpoint, request: { method: 'POST', url: endpoint, body: { key: { from: 'config.key' } } },
       responseMap: { display: '$.display' } };
     widget.defaultData = { config: { key: 'preview' }, response: { display: preview } };
+    delete widget.notify;
     for (const binding of Object.values(widget.bindings)) binding.from = binding.from.replace(/^config\./, 'data.');
     writeFileSync(widgetPath, JSON.stringify(widget, null, 2) + '\n');
   }

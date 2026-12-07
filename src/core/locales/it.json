@@ -581,5 +581,20 @@
   "Copied. Paste it into your Muse chat.": "Richiesta copiata. Incollala nella tua chat con Muse.",
   "Select the request text to copy it.": "Seleziona il testo della richiesta per copiarlo.",
   "Before setup, copy the request to your usual Muse chat.": "Prima di configurare la connessione, copia la richiesta nella tua chat abituale con Muse.",
-  "You have an unsent draft. Clear it first or copy this request.": "Hai una bozza non inviata. Svuotala oppure copia questa richiesta."
+  "You have an unsent draft. Clear it first or copy this request.": "Hai una bozza non inviata. Svuotala oppure copia questa richiesta.",
+  "Widget update alerts": "Avvisi di aggiornamento del widget",
+  "Set up widget alerts": "Configura avvisi del widget",
+  "Check alert setup": "Verifica gli avvisi",
+  "Copy alert key": "Copia chiave degli avvisi",
+  "Alert key": "Chiave degli avvisi",
+  "Queue a test alert": "Invia un avviso di prova",
+  "Turn off widget alerts": "Disattiva gli avvisi del widget",
+  "Widget alerts turned off.": "Avvisi del widget disattivati.",
+  "Glasses linked. You can queue a test alert.": "Occhiali associati. Puoi inviare un avviso di prova.",
+  "Alert setup saved. Enable notifications in the Even app and close Muse Relay to link your glasses.": "Configurazione salvata. Attiva le notifiche nell’app Even e chiudi Muse Relay per associare gli occhiali.",
+  "Key copied. Save it in your Muse secret settings.": "Chiave copiata. Salvala nei segreti di Muse.",
+  "Test alert queued. Close Muse Relay and check your glasses.": "Avviso di prova in coda. Chiudi Muse Relay e controlla gli occhiali.",
+  "Allow Muse Relay notifications in the Even app and add the key to your Muse secret settings. Alerts appear on your glasses.": "Consenti le notifiche di Muse Relay nell’app Even e aggiungi la chiave ai segreti di Muse. Gli avvisi compaiono sugli occhiali.",
+  "Could not set up widget alerts. Check the connection and notification settings.": "Impossibile configurare gli avvisi. Controlla la connessione e le impostazioni delle notifiche.",
+  "Set up widget alerts in Settings → Dashboard widget. When an alert arrives on G2, open Muse Relay to sync the Dashboard.": "Configura gli avvisi in Impostazioni → Widget della dashboard. Quando ricevi un avviso su G2, apri Muse Relay per sincronizzare la dashboard."
 }

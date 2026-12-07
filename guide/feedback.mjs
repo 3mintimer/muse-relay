@@ -7,18 +7,18 @@ const HOUR = 3_600;
 const KINDS = new Set(['idea', 'problem', 'question']);
 const encoder = new TextEncoder();
 
-class FeedbackError extends Error {
+export class RequestError extends Error {
   constructor(status, code) { super(code); this.status = status; }
 }
-const fail = (status, code) => { throw new FeedbackError(status, code); };
+const fail = (status, code) => { throw new RequestError(status, code); };
 function json(status, body, headers = {}) {
   return Response.json(body, { status, headers: {
     'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...headers,
   } });
 }
-async function readJson(request) {
+export async function readJson(request, limit = MAX_BODY) {
   if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') fail(415, 'json_required');
-  if (Number(request.headers.get('content-length')) > MAX_BODY) fail(413, 'too_large');
+  if (Number(request.headers.get('content-length')) > limit) fail(413, 'too_large');
   if (!request.body) fail(400, 'invalid_json');
   const reader = request.body.getReader();
   const chunks = []; let length = 0;
@@ -27,7 +27,7 @@ async function readJson(request) {
       const { done, value } = await reader.read();
       if (done) break;
       length += value.byteLength;
-      if (length > MAX_BODY) { await reader.cancel(); fail(413, 'too_large'); }
+      if (length > limit) { await reader.cancel(); fail(413, 'too_large'); }
       chunks.push(value);
     }
   } finally { reader.releaseLock(); }
@@ -36,7 +36,7 @@ async function readJson(request) {
   try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); }
   catch { fail(400, 'invalid_json'); }
 }
-async function dailyActor(request, secret, day) {
+export async function dailyActor(request, secret, day) {
   // Only Cloudflare's edge-supplied address is considered; never trust X-Forwarded-For.
   // Missing edge metadata shares a conservative limit instead of bypassing it.
   const candidate = request.headers.get('cf-connecting-ip') || '';
@@ -102,6 +102,6 @@ export async function handleFeedback(request, env) {
     return json(201, { receipt });
   } catch (error) {
     // Do not log the body, address, headers, or exception (D1 errors can include SQL values).
-    return json(error instanceof FeedbackError ? error.status : 503, { error: error instanceof FeedbackError ? error.message : 'unavailable' });
+    return json(error instanceof RequestError ? error.status : 503, { error: error instanceof RequestError ? error.message : 'unavailable' });
   }
 }

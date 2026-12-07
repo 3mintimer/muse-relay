@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { defaults } from '../src/core/config';
 import { WidgetSync, widgetSource } from '../src/core/widget';
+import { WIDGET_NOTIFICATION_BINDING_KEY, WidgetNotifications } from '../src/core/widget-notifications';
 import { GistRelay } from '../src/relay/gist';
 import { parseWidget, WIDGET_DISPLAY_KEY, WIDGET_FILE, widgetDisplay } from '../protocol/widget.mjs';
 
@@ -13,6 +14,10 @@ test('both Widget views bind the display slots and resolve their offline samples
   const layout = JSON.parse(await readFile(new URL('../public/widget/layout.json', import.meta.url), 'utf8'));
   const slots = widgetDisplay(parseWidget(example));
   assert.equal(manifest.config.display.source.localStorage, WIDGET_DISPLAY_KEY);
+  assert.equal(manifest.config.notificationBinding.source.localStorage, WIDGET_NOTIFICATION_BINDING_KEY);
+  assert.equal(manifest.data.request.query.binding.from, 'config.notificationBinding');
+  assert.equal(manifest.notify.interval, 60);
+  assert.equal(new URL(manifest.notify.endpoint).pathname, '/widget/notifications');
   const bound = new Set<number>();
   for (const [name, width] of [['card', 352], ['expanded', 576]] as const) {
     const view = layout[name], containers = [...view.textObject, ...view.imageObject];
@@ -30,6 +35,46 @@ test('both Widget views bind the display slots and resolve their offline samples
   assert.equal(bound.size, slots.length);
   assert.match(slots[1], /次の電車/);
   assert.match(slots[5], /次の電車/);
+});
+
+test('Widget alerts store the binding in Even and reuse the setup key across a failed write', async t => {
+  const values = new Map<string, string>();
+  const binding = 'f'.repeat(64), writer = 'b'.repeat(64);
+  let setupKey = '', failed = false;
+  t.mock.method(globalThis, 'fetch', async (url: string, request: RequestInit) => {
+    assert.equal(new URL(url).pathname, '/api/widget-notification');
+    const bearer = new Headers(request.headers).get('Authorization')?.slice('Bearer '.length);
+    assert.match(bearer ?? '', /^[a-f0-9]{64}$/);
+    if (request.method === 'POST') {
+      setupKey ||= bearer!;
+      assert.equal(bearer, setupKey);
+      assert.deepEqual(JSON.parse(request.body as string), { language: 'ja' });
+      return Response.json({ binding, writer, paired: false });
+    }
+    if (request.method === 'PUT') assert.equal(bearer, writer);
+    if (request.method === 'DELETE') assert.equal(bearer, setupKey);
+    return Response.json({ ok: true });
+  });
+  const storage = {
+    readStorage: async (key: string) => values.get(key) ?? '',
+    writeStorage: async (key: string, value: string) => {
+      if (key === WIDGET_NOTIFICATION_BINDING_KEY && !failed) {
+        failed = true;
+        throw new Error('Even storage is unavailable');
+      }
+      values.set(key, value);
+    },
+  };
+  await assert.rejects(new WidgetNotifications(storage).enable('ja'), /Even storage/);
+  const alerts = new WidgetNotifications(storage);
+  await alerts.restore();
+  assert.equal(alerts.key, writer);
+  assert.equal(await alerts.enable('ja'), false);
+  assert.equal(values.get(WIDGET_NOTIFICATION_BINDING_KEY), binding);
+  await alerts.test();
+  await alerts.disable();
+  assert.equal(alerts.hasSetup, false);
+  assert.equal(values.get(WIDGET_NOTIFICATION_BINDING_KEY), '');
 });
 
 test('Gist sync reads just its dedicated file and retains a complete conditional response', async t => {

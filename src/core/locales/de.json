@@ -581,5 +581,20 @@
   "Copied. Paste it into your Muse chat.": "Kopiert. Füge die Anfrage in deinen Muse-Chat ein.",
   "Select the request text to copy it.": "Wähle den Anfragetext aus und kopiere ihn.",
   "Before setup, copy the request to your usual Muse chat.": "Vor der Einrichtung kannst du die Anfrage in deinen üblichen Muse-Chat kopieren.",
-  "You have an unsent draft. Clear it first or copy this request.": "Du hast einen ungesendeten Entwurf. Leere ihn zuerst oder kopiere diese Anfrage."
+  "You have an unsent draft. Clear it first or copy this request.": "Du hast einen ungesendeten Entwurf. Leere ihn zuerst oder kopiere diese Anfrage.",
+  "Widget update alerts": "Widget-Benachrichtigungen",
+  "Set up widget alerts": "Widget-Benachrichtigungen einrichten",
+  "Check alert setup": "Benachrichtigungen prüfen",
+  "Copy alert key": "Benachrichtigungsschlüssel kopieren",
+  "Alert key": "Benachrichtigungsschlüssel",
+  "Queue a test alert": "Testbenachrichtigung senden",
+  "Turn off widget alerts": "Widget-Benachrichtigungen deaktivieren",
+  "Widget alerts turned off.": "Widget-Benachrichtigungen deaktiviert.",
+  "Glasses linked. You can queue a test alert.": "Brille verknüpft. Du kannst eine Testbenachrichtigung senden.",
+  "Alert setup saved. Enable notifications in the Even app and close Muse Relay to link your glasses.": "Einrichtung gespeichert. Aktiviere Benachrichtigungen in der Even App und schließe Muse Relay, um die Brille zu verknüpfen.",
+  "Key copied. Save it in your Muse secret settings.": "Schlüssel kopiert. Speichere ihn in den geheimen Muse-Einstellungen.",
+  "Test alert queued. Close Muse Relay and check your glasses.": "Testbenachrichtigung eingeplant. Schließe Muse Relay und prüfe deine Brille.",
+  "Allow Muse Relay notifications in the Even app and add the key to your Muse secret settings. Alerts appear on your glasses.": "Erlaube Benachrichtigungen für Muse Relay in der Even App und hinterlege den Schlüssel in den geheimen Muse-Einstellungen. Die Hinweise erscheinen auf der Brille.",
+  "Could not set up widget alerts. Check the connection and notification settings.": "Widget-Benachrichtigungen konnten nicht eingerichtet werden. Prüfe die Verbindung und die Einstellungen.",
+  "Set up widget alerts in Settings → Dashboard widget. When an alert arrives on G2, open Muse Relay to sync the Dashboard.": "Richte unter Einstellungen → Dashboard-Widget Benachrichtigungen ein. Öffne Muse Relay nach einem Hinweis auf G2, um das Dashboard zu synchronisieren."
 }

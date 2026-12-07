@@ -36,9 +36,11 @@ In **Muse Relay 0.4.11 Beta** or later, open **Updates** at the top of the phone
 
 Muse checks the active connection and reports what it changed, what it verified, and any steps that need your action. After the update, send a short message through Muse Relay and check that the corresponding reply arrives. Try the feature you asked Muse to set up. [Phone controls](ui.md#in-app-updates)
 
-## Add a Dashboard widget in 0.4.9 Beta
+## Add a Dashboard widget
 
 Set the source in **Settings → Dashboard widget**. Use your existing Gist or HTTPS relay, or enter a separate HTTPS URL. After Muse publishes a sample, sync it and add Muse Relay to the G2 Dashboard. [Setup and publishing format](widgets.md) · [Copy the setup request](https://muse-relay-guide.spicy-cup-4319.chatgpt.site/#widget)
+
+With 0.4.12 Beta, you can enable **Widget update alerts** and ask Muse to signal after publishing. Open Muse Relay when you get an alert on G2, then return to the Dashboard. If you need automatic refresh with the Plugin closed, set up a personal Private build for your own HTTPS reader. [Widget alerts and native polling](widgets.md#get-an-alert-when-muse-publishes-an-update)
 
 <a id="reply-suggestions-upgrade"></a>
 
