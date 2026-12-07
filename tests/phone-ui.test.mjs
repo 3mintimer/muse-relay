@@ -139,6 +139,47 @@ test('phone applies the Muse chat destination after editing and scrolling', { ti
   assert.deepEqual(writes, [{ mode: 'side', session_id: 'work-chat-a' }, { mode: 'main' }]);
 });
 
+test('a separate widget feed saves through the phone settings and keeps its key scoped to the URL', { timeout: 45_000 }, async t => {
+  const { page, touch } = await openPhone(t, { messages: [], spaces: [] }, { language: 'ja', theme: 'dark' });
+  await page.setViewportSize({ width: 320, height: 640 });
+  const button = name => page.getByRole('button', { name, exact: true });
+  const group = page.locator('[data-group="widget"]');
+  await button('設定').tap();
+  await group.locator('summary').tap();
+  await group.getByRole('combobox', { name: 'ウィジェットの配信元' }).selectOption('https');
+  const url = group.getByRole('textbox', { name: 'ウィジェットの HTTPS URL' });
+  const key = group.locator('#setting-widgetToken');
+  await url.fill('https://widget.example.com/feed');
+  await key.fill('synthetic-widget-read-key');
+  await key.focus();
+  await page.evaluate(() => {
+    Object.defineProperty(visualViewport, 'height', { configurable: true, value: 330 });
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  const sync = button('ウィジェットを同期');
+  const guide = group.getByRole('link', { name: 'ウィジェットの設定と Muse への依頼' });
+  await swipeToControl(touch, guide);
+  await swipeToControl(touch, url);
+  await swipeToControl(touch, guide);
+  assert.ok(await sync.isDisabled());
+  const save = button('設定を保存');
+  assert.ok(await save.evaluate(control => {
+    const { left, top, width, height, bottom } = control.getBoundingClientRect();
+    return bottom <= visualViewport.height && control.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+  }), 'the fixed save button must be reachable above the keyboard');
+  await save.tap();
+  await page.getByRole('status').filter({ hasText: 'このブラウザーに設定を保存しました。' }).waitFor();
+  await page.reload();
+  await button('設定').tap();
+  await group.locator('summary').tap();
+  assert.equal(await url.inputValue(), 'https://widget.example.com/feed');
+  assert.equal(await key.inputValue(), 'synthetic-widget-read-key');
+  await url.fill('https://widget.example.com/other');
+  await page.waitForFunction(() => document.querySelector('#setting-widgetToken')?.value === '');
+  assert.equal(await key.inputValue(), '');
+  assert.ok(await sync.isDisabled());
+});
+
 test('a dashboard request combines display formats, survives editing and sends only on user request', { timeout: 45_000 }, async t => {
   const { page, touch } = await openPhone(t);
   const posts = [];

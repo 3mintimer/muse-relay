@@ -1,0 +1,89 @@
+{
+  "layout": "layout.json",
+  "config": {
+    "display": {
+      "type": "array",
+      "source": {
+        "localStorage": "muse-relay-widget-display"
+      },
+      "required": true
+    }
+  },
+  "interval": {
+    "seconds": 300
+  },
+  "data": {
+    "interval": 300,
+    "endpoint": "https://muse-relay-guide.spicy-cup-4319.chatgpt.site/widget/status.json",
+    "request": {
+      "method": "GET",
+      "url": "https://muse-relay-guide.spicy-cup-4319.chatgpt.site/widget/status.json"
+    },
+    "responseMap": {
+      "ready": "$.ready"
+    }
+  },
+  "defaultData": {
+    "config": {
+      "display": [
+        "Muse Relay",
+        "• Next train 09:18",
+        "• Rain after 17:00",
+        "",
+        "",
+        "• Next train 09:18 · Platform 2",
+        "• Rain after 17:00",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ]
+    },
+    "response": {
+      "ready": true
+    }
+  },
+  "bindings": {
+    "title": {
+      "from": "config.display[0]"
+    },
+    "card1": {
+      "from": "config.display[1]"
+    },
+    "card2": {
+      "from": "config.display[2]"
+    },
+    "card3": {
+      "from": "config.display[3]"
+    },
+    "card4": {
+      "from": "config.display[4]"
+    },
+    "wide1": {
+      "from": "config.display[5]"
+    },
+    "wide2": {
+      "from": "config.display[6]"
+    },
+    "wide3": {
+      "from": "config.display[7]"
+    },
+    "wide4": {
+      "from": "config.display[8]"
+    },
+    "image1": {
+      "from": "config.display[9]"
+    },
+    "image2": {
+      "from": "config.display[10]"
+    },
+    "image3": {
+      "from": "config.display[11]"
+    },
+    "image4": {
+      "from": "config.display[12]"
+    }
+  }
+}

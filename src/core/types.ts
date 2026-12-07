@@ -38,6 +38,9 @@ export interface Settings {
   images: boolean;
   homeAvatar: 'animation' | 'still' | 'off';
   waitingAvatar: 'animation' | 'off';
+  widgetSource: 'off' | 'relay' | 'https';
+  widgetUrl: string;
+  widgetToken: string;
   configured: boolean;
 }
 export interface Attachment {
@@ -117,6 +120,7 @@ export interface AppState {
   error: string;
   notice: string;
   lastSync?: number;
+  widgetStatus?: { status: 'syncing' | 'ready' | 'empty' | 'error' | 'storage-error'; title?: string };
   readIds: string[];
   hiddenIds: string[];
   selectedSpaceIds: string[];
@@ -131,6 +135,8 @@ export interface AppController {
   state: AppState;
   subscribe(listener: () => void): () => void;
   saveSettings(settings: Settings): Promise<void>;
+  syncWidget(): Promise<void>;
+  saveWidgetReadKey(key: string): Promise<void>;
   importMotion(kind:MotionKind, files:File[]):Promise<void>;
   useRelayMotion(kind:MotionKind):void;
   reloadSettings(): Promise<void>;

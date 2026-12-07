@@ -7,6 +7,7 @@ import { createWorker } from './worker.mjs';
 import { D1StateStore } from './storage.mjs';
 import { linkLiveVoice, LIVE_VOICE_PROTOCOL } from './live-voice.mjs';
 import { buildMuseRequest, createMachine, emptyState, fingerprint, prepareMuseRequest, validateRequest } from '../core.mjs';
+import { exerciseWidget } from '../../tests/widget-contract.mjs';
 
 // Execute the adapter's actual SQL. Each batch is a SQLite transaction, like D1.
 class TestD1 {
@@ -47,6 +48,20 @@ async function applyMigrations(DB) {
   for (const file of (await readdir(dir)).filter(name => name.endsWith('.sql')).sort())
     DB.sqlite.exec(await readFile(new URL(file, dir), 'utf8'));
 }
+
+test('Worker persists widget updates and protects native display reads with a distinct key', async t => {
+  const DB = new TestD1();
+  t.after(() => DB.sqlite.close());
+  await applyMigrations(DB);
+  const reader = 'r'.repeat(48);
+  const env = { DB, RELAY_TOKEN: 'p'.repeat(40), DEVICE_TOKEN: 'd'.repeat(40), MUSE_TOKEN: 'm'.repeat(40) };
+  const call = (path, method, key, body) => createWorker().fetch(new Request(`https://relay.example${path}`, {
+    method, body: JSON.stringify(body), headers: key ? { authorization: `Bearer ${key}` } : {},
+  }), env);
+  assert.equal((await call('/v1/widget/display', 'POST', undefined, { key: reader })).status, 404);
+  env.WIDGET_READ_SHA256 = createHash('sha256').update(reader).digest('hex');
+  await exerciseWidget(call, { phone: env.RELAY_TOKEN, writer: env.MUSE_TOKEN, reader, device: env.DEVICE_TOKEN });
+});
 
 test('Worker stores the phone destination and preserves leased media request size', async t => {
   const DB = new TestD1();

@@ -1,6 +1,7 @@
 import { authenticateAdmin, maintenanceHeaders, maintenancePage, maintenanceStatus, issueCommand, recordDiagnostics } from './maintenance.mjs';
 import { fileMaintenanceStore } from './maintenance-store.mjs';
 import { offerFirmware, recordFirmwareStatus } from './firmware.mjs';
+import { handleWidget, isWidgetRoute } from './widget.mjs';
 import { createServer } from 'node:http';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -58,6 +59,19 @@ export async function createRelay(options) {
       }
       if (req.method === 'OPTIONS') { res.writeHead(204, { 'access-control-allow-methods': 'GET,POST,PUT,OPTIONS', 'access-control-allow-headers': 'Authorization,Content-Type,OAI-Sites-Authorization', 'access-control-max-age': '600' }); return res.end(); }
       if (req.method === 'GET' && path === '/health') return send(res, 200, { ok: true, service: 'muse-relay', version: 1 });
+      if (isWidgetRoute(path)) {
+        const result = await handleWidget({
+          method: req.method, path, authorization: req.headers.authorization,
+          readJson: limit => readJson(req, limit),
+          read: () => atomic(() => state.widget ?? null),
+          save: widget => atomic(async () => {
+            const previous = state.widget;
+            state.widget = widget;
+            try { await persist(); } catch (error) { state.widget = previous; throw error; }
+          }),
+        }, config);
+        return send(res, 200, result);
+      }
       if (path === '/maintenance' && req.method === 'GET') {
         res.writeHead(200, maintenanceHeaders);
         return res.end(maintenancePage(req.headers['accept-language']));

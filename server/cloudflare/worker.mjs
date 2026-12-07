@@ -6,6 +6,7 @@ import {
 } from '../core.mjs';
 import { authenticateAdmin, maintenanceHeaders, maintenancePage, maintenanceStatus, issueCommand, recordDiagnostics } from '../maintenance.mjs';
 import { offerFirmware, recordFirmwareStatus } from '../firmware.mjs';
+import { handleWidget, isWidgetRoute } from '../widget.mjs';
 import { D1StateStore, R2Attachments, R2MaintenanceStore } from './storage.mjs';
 import { LIVE_VOICE_PROTOCOL, openLiveVoice } from './live-voice.mjs';
 
@@ -15,6 +16,7 @@ function configuration(env) {
   return validateConfig({
     recoveryAdminSha256: env.RECOVERY_ADMIN_SHA256,
     replySuggestionsWriterSha256: env.REPLY_SUGGESTIONS_WRITER_SHA256,
+    widgetReadSha256: env.WIDGET_READ_SHA256,
     relayToken: env.RELAY_TOKEN, deviceToken: env.DEVICE_TOKEN, museToken: env.MUSE_TOKEN,
     sonioxApiKey: env.SONIOX_API_KEY, publicUrl: env.PUBLIC_URL,
     allowedOrigins: (env.ALLOWED_ORIGINS || '').split(',').map(value => value.trim()).filter(Boolean),
@@ -86,6 +88,17 @@ export function createWorker({ now = Date.now, fetchImpl = (...args) => globalTh
         } });
         const path = url.pathname;
         if (request.method === 'GET' && path === '/health') return response(200, { ok: true, service: 'muse-relay', version: 1 }, headers);
+        if (isWidgetRoute(path)) {
+          if (!env.DB) fail(503, 'storage_not_configured');
+          const store = new D1StateStore(env.DB);
+          const result = await handleWidget({
+            method: request.method, path, authorization: request.headers.get('authorization'),
+            readJson: limit => readJson(request, limit),
+            read: async () => (await store.load()).state.widget ?? null,
+            save: widget => store.update(state => { state.widget = widget; }),
+          }, config);
+          return response(200, result, headers);
+        }
         const liveVoice = env.SONIOX_RELAY_LIVE === 'true' && Boolean(config.sonioxApiKey);
         if (request.method === 'GET' && path === '/v1/voice/live') {
           const protocols = request.headers.get('sec-websocket-protocol')?.split(',').map(value => value.trim());

@@ -30,12 +30,12 @@ const repository = 'https://github.com/3mintimer/muse-relay/blob/';
 const japaneseDocs = new Set([
   'README.md', 'CONTRIBUTING.md',
   'docs/relay-setup.md', 'docs/server.md', 'docs/atoms3.md', 'docs/spaces.md',
-  'docs/protocol.md', 'docs/public-source.md', 'adapters/gist/README.md',
+  'docs/protocol.md', 'docs/public-source.md', 'docs/widgets.md', 'adapters/gist/README.md',
 ]);
 
 export function docHref(href, language = locale) {
   if (!href.startsWith(repository)) return href;
-  const match = href.slice(repository.length).match(/^(main|v\d+\.\d+\.\d+(?:-beta\.\d+)?)\/([^#]+)(#.*)?$/);
+  const match = href.slice(repository.length).match(/^(main|beta|v\d+\.\d+\.\d+(?:-beta\.\d+)?)\/([^#]+)(#.*)?$/);
   if (!match) return href;
   const [, ref, filename, fragment = ''] = match;
   const path = filename.replace(/\.ja\.md$/, '.md');

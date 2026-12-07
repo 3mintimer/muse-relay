@@ -1,6 +1,19 @@
 // English is the canonical message key; values are Japanese.
 // Numeric placeholders are substituted by i18n.js; protocol JSON remains literal.
 export const japanese = {
+  "Dashboard widget": "ダッシュボードウィジェット",
+  "With Muse Relay 0.4.9 Beta and Even Realities App 2.5.0 or later, Muse can publish a list, a list with thumbnails, text followed by an image, or an image followed by text.": "Muse Relay 0.4.9 Beta と Even Realities アプリ 2.5.0 以降では、Muse がリスト、サムネイル付きリスト、文章の後に画像、画像の後に文章の4形式で公開できます。",
+  "Choose your relay method above, then copy the widget request into Muse. Tell Muse what to publish and when to update it.": "上で接続方式を選び、依頼文をコピーして Muse に渡します。公開したい内容と更新時刻を伝えてください。",
+  "In Muse Relay, open Settings → Dashboard widget. Choose the same source as chat or enter a separate HTTPS URL. Save, then sync the widget. Enable images under Voice & images for picture layouts.": "Muse Relay の「設定 → ダッシュボードウィジェット」でチャットと同じ接続先を選ぶか、専用の HTTPS URL を入力します。設定を保存してから同期します。画像を表示するには「音声と画像」で画像を有効にします。",
+  "In the Even app, add Muse Relay to the G2 Dashboard and check both Card and Expanded views.": "Even アプリで G2 ダッシュボードに Muse Relay を追加し、カードと拡大表示を確認します。",
+  "The shared Beta syncs while Muse Relay is open. For Dashboard polling while its page is closed, use the personal Private build instructions.": "共通 Beta は Muse Relay を開いている間に同期します。ページを閉じた状態でダッシュボードを自動更新する場合は、自分専用の Private ビルドの手順を使います。",
+  "Copy widget request for Muse": "ウィジェットの依頼文をコピー",
+  "Widget setup and publishing contract": "ウィジェットの設定と公開仕様",
+  "Set up my Muse Relay Dashboard widget using the publishing contract at {0}.": "{0} の公開仕様に従って、私の Muse Relay ダッシュボードウィジェットを設定してください。",
+  "Use the existing Gist writer to update only muse-relay-widget.json in my Gist.": "現在の Gist の書き込み処理を使い、私の Gist の muse-relay-widget.json だけを更新してください。",
+  "Serve the widget JSON at GET /v1/widget on my relay, or a separate HTTPS feed we agree on.": "私の中継の GET /v1/widget、または合意した専用の HTTPS URL でウィジェット JSON を返してください。",
+  "Update my HTTPS relay to support widgets. Publish using PUT /v1/widget with the Muse writer key.": "私の HTTPS 中継をウィジェット対応に更新してください。Muse の書き込みキーで PUT /v1/widget に公開してください。",
+  "Choose list, thumbnails, text-image or image-text for the content. Publish a sample I can check on G2. Set a recurring update only after I give you the content and schedule. Use my existing secure credential setup.": "内容に合わせて list、thumbnails、text-image、image-text から選んでください。G2 で確認できるサンプルを1件公開してください。定期更新は私が内容と時刻を指定してから設定してください。キーは既存の安全な方法で扱ってください。",
   "Reply suggestions on G2": "G2 で返信候補を使う",
   "English screens from the official Even Hub Simulator. Open an image to read it at full size.": "Even Hub 公式 Simulator の英語画面です。画像を開くと原寸で読めます。",
   "Last page of a Muse answer on G2, with a tap hint for suggested replies.": "G2 に表示された Muse の回答の最終ページ。タップで返信候補を開けることが示されている。",

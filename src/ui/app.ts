@@ -11,9 +11,10 @@ import { checkSonioxConnection } from '../core/soniox';
 import { spaceSamples, sampleControls, samplePreview, type SpaceSample } from '../../guide/web/space-samples.js';
 import '../../guide/web/space-samples.css';
 import { sliderValue } from '../../protocol/space-controls.mjs';
+import { directWidget } from '../core/widget';
 
 type View = 'chat' | 'spaces' | 'settings' | 'shortcuts';
-type FeedbackLocation = 'page' | 'connection' | 'save' | 'prompts' | 'voice' | 'avatar' | 'destination';
+type FeedbackLocation = 'page' | 'connection' | 'save' | 'prompts' | 'voice' | 'avatar' | 'destination' | 'widget';
 type SpaceAddPage = 'choose' | 'samples' | 'create' | 'prompt' | 'receive' | 'register';
 type SpaceExample = SpaceSample['id'];
 
@@ -49,6 +50,7 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
   let testResult: Snapshot | null = null;
   let testedSignature = '';
   let destinationDraft: { connection: string; mode: ChatDestination['mode']; session: string } | undefined;
+  let widgetReadKey = '';
   let tutorial = false;
   let tutorialMode: 'chat' | 'spaces' = 'chat';
   let tutorialStep = 0;
@@ -94,6 +96,7 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
     if (key === 'customRelayUrl' && draft.customRelayUrl.trim() && draft.customRelayUrl.trim().replace(/\/$/, '') !== String(value).trim().replace(/\/$/, '')) {
       draft.customRelayToken = ''; draft.customGatewayToken = '';
     }
+    if (key === 'widgetUrl' && draft.widgetUrl.trim() !== String(value).trim()) draft.widgetToken = '';
     draft[key] = value;
     if (key === 'sonioxApiKey' && String(value).trim() && draft.sonioxAuth === 'auto') draft.sonioxAuth = 'api-key';
     uiError = ''; uiNotice = '';
@@ -143,7 +146,7 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
     dialog.addEventListener('click', event => { if (event.target === dialog) { const r = dialog.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) close(); } });
     return dialog;
   }
-  function settingsGroup(key: string, title: string, value: string, ...nodes: Node[]) {
+  function settingsGroup(key: string, title: string, value: string, ...nodes: (Node | null)[]) {
     const group = el('details', 'settings-group'); group.dataset.group = key;
     group.open = settingsGroups.has(key);
     group.append(el('summary', '', el('span', '', title), el('span', 'muted', value)), el('div', 'settings-group-body', ...nodes));
@@ -270,7 +273,7 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
     if (error) { const p = el('p', 'feedback error', error); p.setAttribute('role', 'alert'); box.append(p); }
     const savedNotice = controller.state.notice;
     const browserNotice = ['グラスと音声は Even アプリから利用できます。', 'Open in the Even app for glasses and voice.'].includes(savedNotice);
-    const notice = location === 'prompts' ? uiNotice : location === 'save' ? (!settingsDirty() ? uiNotice : '')
+    const notice = location === 'prompts' || location === 'widget' ? uiNotice : location === 'save' ? (!settingsDirty() ? uiNotice : '')
       : uiNotice || (browserNotice ? t('グラスと音声は Even アプリから利用できます。', 'Glasses and voice are available in the Even app.') : savedNotice);
     if (notice && !error) { const p = el('p', 'feedback', notice); p.setAttribute('role', 'status'); box.append(p); }
     return box;
@@ -1137,6 +1140,66 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
     }, { icon: 'check', className: 'full-width', disabled: !editable() || !changed || !applicable });
     return settingsGroup('destination', title, labels[current.mode], card, apply, notifications('destination'));
   }
+  function widgetSettings() {
+    const title = t('ダッシュボードウィジェット', 'Dashboard widget');
+    const locale = resolveLocale(draft.language);
+    const help = externalLink(t('ウィジェットの設定と Muse への依頼', 'Widget setup and Muse request'),
+      guideUrl + (locale === 'en' ? '' : locale + '/') + '#widget');
+    if (directWidget) {
+      const label = t('ウィジェットの読み取りキー', 'Widget read key');
+      const input = el('input', 'even-input');
+      input.type = 'password'; input.autocomplete = 'off'; input.value = widgetReadKey;
+      input.maxLength = 128; input.spellcheck = false;
+      input.setAttribute('aria-label', label); focusKey(input, 'widget-read-key');
+      const save = button(t('読み取りキーを保存', 'Save read key'), () => {
+        void run(async () => {
+          await controller.saveWidgetReadKey(widgetReadKey.trim());
+          widgetReadKey = '';
+          uiNotice = t('保存しました。ダッシュボードに戻ってください。', 'Saved. Return to the Dashboard.');
+        }, 'widget');
+      }, { disabled: !widgetReadKey.trim() || !editable(), highlighted: true });
+      input.addEventListener('input', () => { widgetReadKey = input.value; save.disabled = !input.value.trim() || !editable(); });
+      const remove = button(t('読み取りキーを削除', 'Remove read key'), () => {
+        void run(async () => {
+          await controller.saveWidgetReadKey('');
+          widgetReadKey = '';
+          uiNotice = t('読み取りキーを削除しました。', 'Read key removed.');
+        }, 'widget');
+      }, { secondary: true, disabled: !editable() });
+      return settingsGroup('widget', title, '', el('div', 'even-card',
+        el('label', 'field', el('span', 'field-label', label), input), save, remove, notifications('widget'), help));
+    }
+    const options: [Settings['widgetSource'], string][] = [
+      ['off', t('オフ', 'Off')],
+      ['relay', t('チャットと同じ接続先', 'Same source as chat')],
+      ['https', t('ウィジェット専用 HTTPS URL', 'Separate HTTPS URL')],
+    ];
+    const saved = controller.state.settings;
+    const changedSource = draft.widgetSource !== saved.widgetSource || draft.images !== saved.images ||
+      (draft.widgetSource === 'https' ? draft.widgetUrl !== saved.widgetUrl || draft.widgetToken !== saved.widgetToken
+        : signature() !== signature(saved));
+    const status = controller.state.widgetStatus;
+    const statusText = status?.status === 'ready' ? t('同期済み · {title}。ダッシュボードに戻って表示を確認してください。', 'Synced · {title}. Return to the Dashboard to view it.', { title: status.title ?? '' })
+      : status?.status === 'empty' ? t('公開された内容がありません。Muse にウィジェットの更新を依頼してください。', 'Nothing has been published. Ask Muse to update the widget.')
+      : status?.status === 'error' ? t('ウィジェットを取得できませんでした。配信元と公開内容を確認してください。', 'Could not fetch the widget. Check the source and its published content.')
+      : status?.status === 'storage-error' ? t('Even アプリにウィジェットを保存できませんでした。', 'Could not save the widget in the Even app.')
+      : status?.status === 'syncing' ? t('同期中…', 'Syncing…') : '';
+    const canSync = draft.widgetSource === 'https' || (draft.widgetSource === 'relay' && saved.configured);
+    const saveHint = changedSource ? t('同期する前に設定を保存してください。', 'Save settings before syncing.')
+      : draft.widgetSource === 'relay' && !saved.configured ? t('先にチャットの接続を設定してください。', 'Set up the chat connection first.') : '';
+    const statusMessage = statusText && !changedSource ? el('p', 'even-help', statusText) : null;
+    statusMessage?.setAttribute('role', 'status');
+    return settingsGroup('widget', title, options.find(([value]) => value === draft.widgetSource)?.[1] || '',
+      el('div', 'even-card', select('widgetSource', t('ウィジェットの配信元', 'Widget source'), options),
+        draft.widgetSource === 'https' ? field('widgetUrl', t('ウィジェットの HTTPS URL', 'HTTPS widget URL'), 'https://relay.example.com/v1/widget') : null,
+        draft.widgetSource === 'https' ? field('widgetToken', t('ウィジェットのアクセスキー（任意）', 'Widget access key (optional)'), '', true) : null),
+      draft.widgetSource !== 'off' ? small(t('Muse Relay を開くと同期します。画像を表示するには「音声と画像」で画像を有効にしてください。', 'Syncs when Muse Relay is open. To show images, enable them in Voice & images.')) : null,
+      saveHint ? small(saveHint) : null,
+      draft.widgetSource !== 'off' ? button(t('ウィジェットを同期', 'Sync widget'), () => { void run(() => controller.syncWidget(), 'widget'); },
+        { icon: 'refresh', secondary: true, disabled: !canSync || changedSource || !editable() || status?.status === 'syncing' }) : null,
+      statusMessage,
+      notifications('widget'), help);
+  }
   function settingsContent() {
     const content = el('div', 'settings-content', el('h2', 'page-title', t('設定', 'Settings')));
     const storage = controller.state.persistence;
@@ -1169,6 +1232,7 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
       select('autoHideSeconds', t('自動で非表示', 'Auto-hide display'), [0, 5, 10, 15, 20, 25, 30].map(seconds => [seconds, seconds ? t('{seconds} 秒', '{seconds} seconds', { seconds }) : t('オフ', 'Off')]), () => { if (!draft.autoHideSeconds) changed('headWake', false); }),
       button(t('復帰操作を試す', 'Try restoring the display'), () => { tutorial = true; tutorialMode = 'chat'; tutorialStep = 4; tutorialDemo = false; render(); }, { secondary: true, icon: 'help', className: 'full-width' }))));
     content.append(headWakeSettings(), avatarSettings());
+    content.append(widgetSettings());
     content.append(settingsGroup('display', t('テーマと言語', 'Theme & language'), draft.language === 'system' ? t('端末に合わせる', 'Follow phone') : languageOptions().find(([id]) => id === draft.language)![1], el('div', 'even-card',
       select('theme', t('テーマ', 'Theme'), [['system', t('システム', 'System')], ['light', t('ライト', 'Light')], ['dark', t('ダーク', 'Dark')]], theme),
       select('language', t('表示言語', 'Language'), languageOptions()))));

@@ -90,7 +90,7 @@ function renderRoute() {
   $('#input-detail').textContent = route.inputDetail;
   $('#output-detail').textContent = route.outputDetail;
   $('#implementation-name').textContent = route.name;
-  renderImplementation(); renderStep(); renderVoice(); renderPrompt(); renderUpgradeRequest(route);
+  renderImplementation(); renderStep(); renderVoice(); renderPrompt(); renderUpgradeRequest(route); renderWidgetRequest();
 }
 
 function renderUpgradeRequest(route) {
@@ -109,6 +109,22 @@ function renderUpgradeRequest(route) {
   ].join('\n\n');
   $('#copy-upgrade').disabled = false;
   $('#upgrade-status').textContent = '';
+}
+
+function renderWidgetRequest() {
+  const contract = docHref(repo + '/blob/beta/docs/widgets.md');
+  const destination = state.route === 'gist'
+    ? t("Use the existing Gist writer to update only muse-relay-widget.json in my Gist.")
+    : state.route === 'custom'
+      ? t("Serve the widget JSON at GET /v1/widget on my relay, or a separate HTTPS feed we agree on.")
+      : t("Update my HTTPS relay to support widgets. Publish using PUT /v1/widget with the Muse writer key.");
+  $('#widget-output').value = [
+    t("Set up my Muse Relay Dashboard widget using the publishing contract at {0}.", [contract]),
+    destination,
+    t("Choose list, thumbnails, text-image or image-text for the content. Publish a sample I can check on G2. Set a recurring update only after I give you the content and schedule. Use my existing secure credential setup."),
+  ].join('\n\n');
+  $('#copy-widget').disabled = false;
+  $('#widget-status').textContent = '';
 }
 
 function stepContent() {
@@ -416,6 +432,7 @@ for (const selector of ['#space-preset', '#gallery-preset']) {
 $$('[data-prompt-link]').forEach(a => a.addEventListener('click', () => choosePrompt(a.dataset.promptLink)));
 $('#copy-prompt').addEventListener('click', () => { void copyText($('#prompt-output').value, $('#prompt-output'), $('#copy-status')); });
 $('#copy-upgrade').addEventListener('click', () => { void copyText($('#upgrade-output').value, $('#upgrade-output'), $('#upgrade-status')); });
+$('#copy-widget').addEventListener('click', () => { void copyText($('#widget-output').value, $('#widget-output'), $('#widget-status')); });
 const shotDialog = $('#g2-shot-dialog');
 $$('.g2-shot').forEach(anchor => anchor.addEventListener('click', event => {
   if (!shotDialog.showModal || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

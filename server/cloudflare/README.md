@@ -58,6 +58,7 @@ For an existing Worker, deploy the rebuilt bundle with the same D1, R2 and role 
 | Optional variable | `PUBLIC_URL` | Your HTTPS URL; checked for HTTPS when provided |
 | Optional variable | `GADGET_IMAGES_ENABLED` | Set `true` only for image input on a verified device |
 | Optional variable | `MUSE_CHAT_CONTEXT` | Set `true` after [configuring the Muse VM](../../docs/relay-setup.md#gadget-chat-context) |
+| Optional secret | `WIDGET_READ_SHA256` | Dedicated read-key digest for [native Dashboard polling](../../docs/widgets.md#personal-build-with-native-polling) |
 
 Origins match exactly. If the Even iPhone app's port changes on startup, add the reserved value `http://127.0.0.1:*`. It allows only canonical `http://127.0.0.1` Origins and valid ports, excluding HTTPS, other hosts, userinfo, paths, queries, and fragments. `Access-Control-Allow-Origin` echoes the actual accepted Origin. A general `*` is not allowed.
 

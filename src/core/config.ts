@@ -10,6 +10,7 @@ export const defaults: Settings = {
   headWake: false, headWakeMic: false, headWakeAngle: 30, neutralPitch: 0,
   pollSeconds: 15, autoHideSeconds: 0, returnToChatAfterSend: true, chatLayout: 'exchange', shareLocation: false, locationIntervalMinutes: 1, images: false, configured: false,
   homeAvatar: 'animation', waitingAvatar: 'animation',
+  widgetSource: 'off', widgetUrl: '', widgetToken: '',
 };
 
 export function gistId(value: string): string {
@@ -33,6 +34,12 @@ export function httpsConnection(settings: Settings) {
     return { url: settings.customRelayUrl, token: settings.customRelayToken.trim(), gatewayToken: settings.customGatewayToken.trim() };
   }
   return { url: settings.relayUrl, token: settings.relayToken.trim(), gatewayToken: settings.gatewayToken.trim() };
+}
+
+export function widgetEndpoint(value: string): string {
+  const url = new URL(value.trim());
+  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) throw new Error('Widget HTTPS URL');
+  return url.href;
 }
 
 // Used in memory to match reads and checks to the active connection. Never log it.
@@ -93,6 +100,11 @@ export function validateSettings(input: Settings, requireConnection=true): Setti
   if (!['off','auto','always'].includes(result.suggestionMode)) result.suggestionMode = defaults.suggestionMode;
   if (!['animation','still','off'].includes(result.homeAvatar)) result.homeAvatar = defaults.homeAvatar;
   if (!['animation','off'].includes(result.waitingAvatar)) result.waitingAvatar = defaults.waitingAvatar;
+  if (!['off', 'relay', 'https'].includes(result.widgetSource)) result.widgetSource = 'off';
+  if (typeof result.widgetUrl !== 'string') result.widgetUrl = '';
+  if (typeof result.widgetToken !== 'string' || /[\r\n]/.test(result.widgetToken)) result.widgetToken = '';
+  result.widgetUrl = result.widgetUrl.trim();
+  result.widgetToken = result.widgetToken.trim();
   for (const key of ['gatewayToken','sonioxGatewayToken','customGatewayToken','customRelayToken'] as const) {
     if (typeof result[key] !== 'string' || /[\r\n]/.test(result[key])) throw new Error('Settings');
     result[key] = result[key].trim();

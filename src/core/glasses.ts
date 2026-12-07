@@ -119,8 +119,10 @@ export class Glasses {
     try{return await Promise.race([job,new Promise<T>((_,reject)=>{timer=setTimeout(()=>reject(new Error('Settings storage timeout')),8000);})]);}
     finally{clearTimeout(timer!);}
   }
-  async load():Promise<string>{const value=await this.storageCall(b=>b.getLocalStorage('muse-relay-v1'));if(typeof value!=='string')throw new Error('Settings read failed');return value;}
-  async save(value:string):Promise<void>{if(await this.storageCall(b=>b.setLocalStorage('muse-relay-v1',value))!==true)throw new Error('Settings save failed');}
+  async readStorage(key:string):Promise<string>{const value=await this.storageCall(b=>b.getLocalStorage(key));if(typeof value!=='string')throw new Error('Settings read failed');return value;}
+  async writeStorage(key:string,value:string):Promise<void>{if(await this.storageCall(b=>b.setLocalStorage(key,value))!==true)throw new Error('Settings save failed');}
+  load():Promise<string>{return this.readStorage('muse-relay-v1');}
+  save(value:string):Promise<void>{return this.writeStorage('muse-relay-v1',value);}
   async microphone(open:boolean,phone:boolean):Promise<void>{
     if(open&&!this.ready)throw new Error('Even app required');
     if(!await this.run(b=>b.audioControl(open,phone?AudioInputSource.Phone:AudioInputSource.Glasses)))throw new Error('Microphone unavailable');

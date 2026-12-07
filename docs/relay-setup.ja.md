@@ -28,6 +28,10 @@ Beta 0.4.5 で自分の声が途切れる場合は、**設定 → 音声と画�
 
 カスタム中継はHTTPSのベースURLだけで利用できます。サーバーが要求する場合にスマートフォン用トークンやホスティング用接続キーを入力します。設定画面のOriginをCORSに登録し、Museへの接続処理を用意します。[最小の依頼・受付・返信例](protocol.ja.md#custom-relay)
 
+## 0.4.9 Beta のダッシュボードウィジェット
+
+**設定 → ダッシュボードウィジェット** で現在の Gist・HTTPS 中継、または専用の HTTPS URL を選びます。Muse がサンプルを公開したら同期し、G2 ダッシュボードに Muse Relay を追加します。[設定と公開仕様](widgets.ja.md) · [Muse への依頼文をコピー](https://muse-relay-guide.spicy-cup-4319.chatgpt.site/ja/#widget)
+
 <a id="reply-suggestions-upgrade"></a>
 
 ## 0.4.1 で G2 の返信候補を使う

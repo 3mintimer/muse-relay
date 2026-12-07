@@ -92,6 +92,8 @@ test('all nine pages contain translated titles, actions, navigation, and languag
       ['button', 'Copy upgrade request for Muse'],
       ['h3', 'Reply suggestions on G2'],
       ['h2', 'Ask Muse to set it up'],
+      ['h2', 'Dashboard widget'],
+      ['button', 'Copy widget request for Muse'],
       ['button', 'Copy instructions'],
       ['summary', 'Reply arrived, but no transcript'],
       ['a', 'Setup'],
@@ -111,7 +113,8 @@ test('all nine pages contain translated titles, actions, navigation, and languag
       for (const [name, value] of [['href', languageHref(target)], ['lang', target], ['hreflang', target]]) assert.ok(tag.includes(`${name}="${value}"`), `${code}: language link ${name}`);
       if (target === code) assert.ok(tag.includes('aria-current="page"'));
     }
-    for (const anchor of ['setup', 'connection', 'chat-destination', 'voice', 'relay', 'feedback', 'g2muse', 'reply-suggestions-upgrade']) assert.ok(html.includes(`id="${anchor}"`));
+    for (const anchor of ['setup', 'connection', 'chat-destination', 'voice', 'relay', 'feedback', 'g2muse', 'reply-suggestions-upgrade', 'widget']) assert.ok(html.includes(`id="${anchor}"`));
+    assert.ok(html.includes(`/blob/beta/docs/widgets${code === 'ja' ? '.ja' : ''}.md`));
     assert.ok(html.includes('src="/app.js"') && html.includes('href="/style.css"'));
     assert.ok(html.includes(`/docs/relay-setup${code === 'ja' ? '.ja' : ''}.md`));
     assert.ok(html.includes(`/docs/relay-setup${code === 'ja' ? '.ja' : ''}.md#relay-upgrade`));
@@ -130,6 +133,14 @@ test('all nine pages contain translated titles, actions, navigation, and languag
   }
   assert.equal(etags.size, codes.length, 'Each translated HTML page needs its own ETag.');
   assert.ok(!etags.has(null));
+});
+
+test('the widget readiness URL returns only static data', async () => {
+  const guide = await handler();
+  const response = await guide.fetch(new Request(origin + '/widget/status.json'), {});
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /^application\/json/);
+  assert.deepEqual(await response.json(), { ready: true });
 });
 
 test('legacy language queries, English alias, and conditional requests use the correct HTML', async () => {

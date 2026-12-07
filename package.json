@@ -1,21 +1,21 @@
 {
   "name": "muse-relay",
   "private": true,
-  "version": "0.4.8",
+  "version": "0.4.9",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/core.test.ts tests/navigation.test.ts tests/images.test.ts tests/glass-text.test.ts && node --test tests/server.test.mjs adapters/gist/watcher.test.mjs server/cloudflare/worker.test.mjs",
+    "test": "tsx --test tests/core.test.ts tests/navigation.test.ts tests/images.test.ts tests/glass-text.test.ts tests/widget.test.ts && node --test tests/server.test.mjs adapters/gist/watcher.test.mjs server/cloudflare/worker.test.mjs",
     "relay:setup": "node server/setup.mjs",
     "relay:start": "node server/index.mjs",
     "pack": "node scripts/pack.mjs",
     "gist:watch": "node adapters/gist/watcher.mjs"
   },
   "devDependencies": {
-    "@evenrealities/evenhub-cli": "^0.2.0",
+    "@evenrealities/evenhub-cli": "0.3.1",
     "@evenrealities/evenhub-simulator": "^0.9.5",
     "@types/node": "^26.6.6",
     "playwright-core": "1.65.1",

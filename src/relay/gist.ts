@@ -1,6 +1,7 @@
 import type { Attachment, Relay, RelayRequest, Settings, Snapshot } from '../core/types';
 import { gistId } from '../core/config';
 import { combinedSignal, jsonResponse, parseMotionRecord, parseSnapshot, record } from './protocol';
+import { WIDGET_FILE, WIDGET_MAX_BYTES, parseWidget, type WidgetContent } from '../../protocol/widget.mjs';
 
 type GistFile = { content?: string; truncated?: boolean; raw_url?: string };
 export class GistRelay implements Relay {
@@ -9,6 +10,8 @@ export class GistRelay implements Relay {
   private files: Record<string,GistFile> = {};
   private etag = '';
   private cached: Snapshot | undefined;
+  private widgetEtag = '';
+  private widgetCache: WidgetContent | null = null;
   constructor(settings: Settings) {
     this.url = `https://api.github.com/gists/${gistId(settings.gistId)}`;
     this.headers = {Authorization:`Bearer ${settings.githubToken}`,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
@@ -50,6 +53,26 @@ export class GistRelay implements Relay {
     // The controller merges local echoes into its copy. Keep the Gist's row order for selection checks.
     this.cached = {...snapshot,messages:[...snapshot.messages]};
     return snapshot;
+  }
+  async widget(signal: AbortSignal): Promise<WidgetContent | null> {
+    const headers = { ...this.headers, ...(this.widgetEtag ? { 'If-None-Match': this.widgetEtag } : {}) };
+    const response = await fetch(this.url, { headers, signal: combinedSignal(signal), redirect: 'error', credentials: 'omit', cache: 'no-cache' });
+    if (response.status === 304 && this.widgetEtag) return this.widgetCache;
+    const data = record(await jsonResponse(response));
+    const files = record(data.files);
+    let widget: WidgetContent | null = null;
+    if (Object.hasOwn(files, WIDGET_FILE)) {
+      const file = record(files[WIDGET_FILE]);
+      if (file.truncated || typeof file.content !== 'string' ||
+          new TextEncoder().encode(file.content).byteLength > WIDGET_MAX_BYTES) throw new Error('Incomplete Widget file');
+      const value: unknown = JSON.parse(file.content);
+      if (value !== null) widget = parseWidget(value);
+    } else if (data.truncated === true) {
+      throw new Error('Incomplete Gist file list');
+    }
+    this.widgetCache = widget;
+    this.widgetEtag = response.headers.get('ETag') || '';
+    return widget;
   }
   async send(request: RelayRequest, signal?: AbortSignal): Promise<void> {
     if (!/^[A-Za-z0-9_-]{1,128}$/.test(request.id)) throw new Error('Request ID');

@@ -6,8 +6,27 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRelay } from '../server/app.mjs';
 import { isOriginAllowed,emptyState,createMachine,validateSpaces,validateRequest,buildMuseRequest } from '../server/core.mjs';
+import { exerciseWidget } from './widget-contract.mjs';
 
 const config = { relayToken: 'p'.repeat(40), deviceToken: 'd'.repeat(40), museToken: 'm'.repeat(40), allowedOrigins: ['http://localhost:5173', 'http://127.0.0.1:*'], sonioxApiKey: 'server-only-test-key' };
+test('Node relay separates widget publication, app reads and native display reads', async t => {
+  const reader = 'r'.repeat(48);
+  const stateDir = await mkdtemp(join(tmpdir(), 'muse-widget-test-'));
+  const server = await createRelay({
+    config: { ...config, widgetReadSha256: createHash('sha256').update(reader).digest('hex') },
+    stateFile: join(stateDir, 'relay.json'),
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve));
+    await rm(stateDir, { recursive: true, force: true });
+  });
+  const call = (path, method, key, body) => fetch(`http://127.0.0.1:${server.address().port}${path}`, {
+    method, body: JSON.stringify(body), headers: key ? { authorization: `Bearer ${key}` } : {},
+  });
+  await exerciseWidget(call, { phone: config.relayToken, writer: config.museToken, reader, device: config.deviceToken });
+});
+
 test('phone chat destination is applied per ATOM job and shared replies require a link', async t => {
   const writer = 'w'.repeat(48);
   const server = await createRelay({
