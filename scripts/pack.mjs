@@ -44,8 +44,10 @@ try {
     const widget = JSON.parse(readFileSync(widgetPath, 'utf8'));
     const preview = widget.defaultData.config.display;
     const endpoint = new URL(widgetEndpoint).href;
+    const interval = 60;
     widget.config = { key: { type: 'string', source: { localStorage: WIDGET_READ_KEY }, required: true } };
-    widget.data = { interval: 60, endpoint, request: { method: 'POST', url: endpoint, body: { key: { from: 'config.key' } } },
+    widget.interval = { seconds: interval };
+    widget.data = { interval, endpoint, request: { method: 'POST', url: endpoint, body: { key: { from: 'config.key' } } },
       responseMap: { display: '$.display' } };
     widget.defaultData = { config: { key: 'preview' }, response: { display: preview } };
     for (const binding of Object.values(widget.bindings)) binding.from = binding.from.replace(/^config\./, 'data.');
