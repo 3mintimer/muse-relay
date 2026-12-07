@@ -48,6 +48,37 @@ async function applyMigrations(DB) {
     DB.sqlite.exec(await readFile(new URL(file, dir), 'utf8'));
 }
 
+test('Worker stores the phone destination and preserves leased media request size', async t => {
+  const DB = new TestD1();
+  t.after(() => DB.sqlite.close());
+  await applyMigrations(DB);
+  const env = { DB, BUCKET: new TestR2(), RELAY_TOKEN: 'p'.repeat(40), DEVICE_TOKEN: 'd'.repeat(40), MUSE_TOKEN: 'm'.repeat(40) };
+  const call = (path, { method = 'GET', body, device = false } = {}) => createWorker().fetch(new Request(`https://relay.example${path}`, {
+    method, body: JSON.stringify(body), headers: { authorization: `Bearer ${device ? env.DEVICE_TOKEN : env.RELAY_TOKEN}`,
+      ...(device && { 'X-Muse-Chat-Destinations': '1' }) },
+  }), env);
+  const put = body => call('/v1/chat/destination', { method: 'PUT', body });
+  assert.equal((await put({ mode: 'main' })).status, 409);
+  await call('/device/jobs', { device: true });
+  const side = { mode: 'side', session_id: 'my-side-chat' };
+  assert.deepEqual(await (await put(side)).json(), side);
+  assert.deepEqual((await (await call('/v1/snapshot')).json()).chat_destination, side);
+  const wav = new Uint8Array(44);
+  wav.set(new TextEncoder().encode('RIFF'));
+  wav.set(new TextEncoder().encode('WAVE'), 8);
+  const audio = { mime: 'audio/wav', data_base64: btoa(String.fromCharCode(...wav)), name: 'test.wav' };
+  assert.equal((await call('/v1/requests', { method: 'POST', body: { id: 'side-audio', kind: 'chat', text: '', audio } })).status, 202);
+  assert.deepEqual(await (await put({ mode: 'main' })).json(), { mode: 'main' });
+  const { job } = await (await call('/device/jobs', { device: true })).json();
+  assert.equal(job.chat_mode, 'side');
+  assert.equal(job.session_id, side.session_id);
+  const response = await call('/device/jobs/side-audio/request', { device: true });
+  assert.equal(Number(response.headers.get('content-length')), job.request_bytes);
+  const packet = await response.json();
+  assert.equal(packet.session_id, side.session_id);
+  assert.equal(packet.items[0].data_base64, audio.data_base64);
+});
+
 test('a finalized answer accepts late suggestions and only one concurrent silent reply', async t => {
   const DB = new TestD1();
   t.after(() => DB.sqlite.close());

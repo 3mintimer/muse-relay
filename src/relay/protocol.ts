@@ -1,4 +1,4 @@
-import type { Message, Snapshot, Space, Attachment } from '../core/types';
+import type { Message, Snapshot, Space, Attachment, ChatDestination } from '../core/types';
 import { MOTION_SPACE_ID, motionKinds } from '../core/types';
 import { parseSpaceControl } from '../../protocol/space-controls.mjs';
 import { chatLocation } from '../../protocol/chat-location.mjs';
@@ -9,6 +9,12 @@ export function record(v: unknown): Record<string, unknown> {
   return v as Record<string, unknown>;
 }
 function string(v: unknown, max = 20000): string { return typeof v === 'string' ? v.slice(0,max) : ''; }
+export function parseChatDestination(value: unknown): ChatDestination | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return;
+  const { mode, session_id } = record(value);
+  if (mode === 'default' || mode === 'main') return { mode };
+  if (mode === 'side' && typeof session_id === 'string' && /^[A-Za-z0-9-]{1,80}$/.test(session_id)) return { mode, session_id };
+}
 export function parseAttachment(value: unknown): Attachment {
   const a = record(value);
   if (!['image/jpeg','image/png','image/webp','audio/wav','audio/ogg'].includes(String(a.mime))
@@ -88,7 +94,12 @@ export function parseSnapshot(value: unknown, source: 'relay' | 'cache' = 'relay
       snapshot.profile.avatar=avatar;
     }catch{/* Optional image; preserve readable profile metadata. */}
   }
-  if (v.device) { const d=record(v.device); snapshot.device={connected:d.connected===true,last_seen:Number(d.last_seen)||undefined}; }
+  if (v.device) { const d=record(v.device); snapshot.device={connected:d.connected===true,last_seen:Number(d.last_seen)||undefined,
+    ...(d.chat_destinations === true ? {chat_destinations:true} : {})}; }
+  if (source === 'relay') {
+    const destination = parseChatDestination(v.chat_destination);
+    if (destination) snapshot.chat_destination = destination;
+  }
   if (v.capabilities) {
     const c=record(v.capabilities);
     snapshot.capabilities={audio:c.audio===true,images:c.images===true,spaces:c.spaces===true,

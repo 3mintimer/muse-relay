@@ -21,9 +21,9 @@ typedef struct {
 
 // The caller holds its receive mutex for every call. All storage is bounded;
 // feed does not allocate, block, or perform network operations.
-void relay_chat_begin(const char *session);
+void relay_chat_begin(const char *session, bool shared);
 void relay_chat_start_send(void);
-void relay_chat_bind(const char *message, const char *parent, bool fresh);
+void relay_chat_bind(const char *message, const char *parent, bool fresh, const char *main_session);
 void relay_chat_feed(const uint8_t *data, size_t len);
 bool relay_chat_take(relay_chat_event_t *out);
 const char *relay_chat_error(void);

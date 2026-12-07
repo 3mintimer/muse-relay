@@ -74,12 +74,14 @@ export type MotionKind = typeof motionKinds[number];
 export interface MotionSource { file?:string; image?:Attachment; revision?:number }
 export interface MotionState { frames?:Uint8Array[]; sheet?:Attachment; status:'none'|'loading'|'ready'|'error'; local:boolean }
 export interface MuseProfile { name?:string; avatar?:Attachment; avatar_file?:string; mime_type?:string; updated_at?:number; }
+export type ChatDestination = { mode: 'default' | 'main' } | { mode: 'side'; session_id: string };
 export interface Snapshot {
   messages: Message[];
   spaces: Space[];
   profile?: MuseProfile;
   motions?: Partial<Record<MotionKind, MotionSource>>;
-  device?: { connected: boolean; last_seen?: number };
+  device?: { connected: boolean; last_seen?: number; chat_destinations?: boolean };
+  chat_destination?: ChatDestination;
   capabilities?: { audio: boolean; images: boolean; spaces: boolean; soniox?: boolean; live_transcription?: boolean; reply_suggestions?: boolean };
 }
 export interface ChatLocation { latitude: number; longitude: number; captured_at: number; accuracy?: number }
@@ -133,6 +135,7 @@ export interface AppController {
   useRelayMotion(kind:MotionKind):void;
   reloadSettings(): Promise<void>;
   checkConnection(settings?: Settings): Promise<Snapshot>;
+  setChatDestination(destination: ChatDestination): Promise<void>;
   refresh(): Promise<void>;
   sendSavedPrompt(slot: number): Promise<void>;
   checkUsage(): Promise<void>;

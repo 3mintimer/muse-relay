@@ -8,6 +8,74 @@ import { createRelay } from '../server/app.mjs';
 import { isOriginAllowed,emptyState,createMachine,validateSpaces,validateRequest,buildMuseRequest } from '../server/core.mjs';
 
 const config = { relayToken: 'p'.repeat(40), deviceToken: 'd'.repeat(40), museToken: 'm'.repeat(40), allowedOrigins: ['http://localhost:5173', 'http://127.0.0.1:*'], sonioxApiKey: 'server-only-test-key' };
+test('phone chat destination is applied per ATOM job and shared replies require a link', async t => {
+  const writer = 'w'.repeat(48);
+  const server = await createRelay({
+    config: { ...config, replySuggestionsWriterSha256: createHash('sha256').update(writer).digest('hex') },
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const call = (path, { token = config.relayToken, method = 'GET', body, updated = false } = {}) =>
+    fetch(`http://127.0.0.1:${server.address().port}${path}`, { method, body: JSON.stringify(body),
+      headers: { authorization: `Bearer ${token}`, ...(updated && { 'X-Muse-Chat-Destinations': '1' }) } });
+  const set = (body, token) => call('/v1/chat/destination', { token, method: 'PUT', body });
+  const submit = (body) => call('/v1/requests', { method: 'POST', body: { text: 'test', kind: 'chat', ...body } });
+  const poll = async updated => (await (await call('/device/jobs', { token: config.deviceToken, updated })).json()).job;
+  const snapshot = async () => (await call('/v1/snapshot')).json();
+  const packet = async job => {
+    const response = await call(`/device/jobs/${job.id}/request`, { token: config.deviceToken });
+    assert.equal(Number(response.headers.get('content-length')), job.request_bytes);
+    return response.json();
+  };
+  assert.deepEqual((await snapshot()).chat_destination, { mode: 'default' });
+  assert.equal((await set({ mode: 'main' })).status, 409);
+  assert.equal(await poll(true), null);
+  assert.equal((await snapshot()).device.chat_destinations, true);
+  assert.equal((await set({ mode: 'main' }, config.deviceToken)).status, 401);
+  assert.equal((await set({ mode: 'main' }, config.museToken)).status, 401);
+  assert.equal((await set({ mode: 'side', session_id: 'invalid / id' })).status, 400);
+  assert.deepEqual(await (await set({ mode: 'main' })).json(), { mode: 'main' });
+  const input = { id: 'main-turn', suggestion_mode: 'auto' };
+  assert.equal((await submit(input)).status, 202);
+  assert.equal(await poll(false), null); // Old firmware cannot consume a main-chat job.
+  const job = await poll(true);
+  assert.equal(job.id, 'main-turn');
+  assert.equal(job.chat_mode, 'main');
+  assert.equal(job.session_id, null);
+  const payload = await packet(job);
+  assert.equal(Object.hasOwn(payload, 'session_id'), false);
+  const side = { mode: 'side', session_id: 'different-chat' };
+  assert.deepEqual(await (await set(side)).json(), side);
+  assert.equal((await (await submit(input)).json()).duplicate, true);
+  assert.equal(await poll(true), null); // An in-flight job keeps its original lease and route.
+  let eventNo = 0;
+  const event = (type, body, session_id = null) => call('/device/events', { token: config.deviceToken, method: 'POST',
+    body: { job_id: job.id, event_id: `main-${++eventNo}`, session_id, type, body } });
+  const row = (name, payload) => ({ type: 'event', event: name, payload });
+  assert.equal((await event('heartbeat', null, 'different-chat')).status, 409);
+  await event('muse_event', row('message.assistant', { session_id: 'different-chat', message_id: 'cross-chat', reply_to_message_id: 'own', text: 'wrong' }));
+  await event('muse_ack', { message_id: 'own', session_id: 'main', is_thread: false });
+  await event('muse_event', row('message.user', { session_id: 'main', message_id: 'own', text: 'test' }));
+  await event('muse_event', row('message.assistant', { session_id: 'main', message_id: 'ambient', text: 'wrong' }));
+  assert.equal((await snapshot()).messages.some(m => m.from === 'Muse'), false);
+  const suggestions = ['Continue', 'Explain', 'Stop'];
+  assert.equal((await call('/v1/requests/main-turn/reply-suggestions', { token: writer, method: 'PUT', body: { reply_suggestions: suggestions } })).status, 200);
+  await event('muse_event', row('message.assistant', { session_id: 'main', message_id: 'answer', reply_to_message_id: 'own', text: 'correct' }));
+  assert.equal((await snapshot()).messages.at(-1).text, 'correct');
+  assert.equal((await submit({ id: 'follow-up', kind: 'suggestion_reply', suggestion_for: 'muse_main-turn', text: suggestions[0] })).status, 202);
+  const followUp = await poll(true);
+  assert.equal(followUp.chat_mode, 'main');
+  assert.equal(Object.hasOwn(await packet(followUp), 'session_id'), false);
+  await call('/device/events', { token: config.deviceToken, method: 'POST',
+    body: { job_id: followUp.id, event_id: 'finish', session_id: null, type: 'muse_ack', body: { is_thread: true, message_id: 'wrong-chat' } } });
+  assert.match((await snapshot()).messages.at(-1).text, /did not acknowledge/);
+  assert.equal((await submit({ id: 'side-turn', session_id: 'ignored-client-override' })).status, 202);
+  const sideJob = await poll(true);
+  assert.equal(sideJob.chat_mode, 'side');
+  assert.equal(sideJob.session_id, 'different-chat');
+  assert.equal((await packet(sideJob)).session_id, 'different-chat');
+});
+
 test('voice replies deliver their text before exposing a separately published suggestion set', async t => {
   const writer = 'w'.repeat(48);
   const server = await createRelay({

@@ -27,3 +27,11 @@ HTTPS relay between requests. See the [device update contract](../docs/atoms3.md
 for board targets, binary delivery, rollback and confirmation.
 
 Firmware 0.1.7 reports connection diagnostics independently of chat and can receive time-limited recovery commands. [Set up the maintenance dashboard](../docs/atoms3.md#diagnostics-and-recovery-without-usb).
+
+Firmware 0.1.8 can rejoin a saved Wi-Fi network after a failed boot-time
+join and can resume a TLS session with the paired Muse host after reconnecting.
+
+Firmware 0.1.9 can use the chat destination applied from the Muse Relay phone
+app with an updated relay. Select **Settings → Muse chat destination**, choose
+the main chat or enter a Muse side chat ID, and tap **Apply chat destination**. The
+relay's dedicated side chat is the default.

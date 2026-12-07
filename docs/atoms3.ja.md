@@ -51,14 +51,16 @@ Noise 接続を使い、音声・画像・操作はスマートフォンや G2 �
 
 | 機種 | ビルド | 梱包 | ZIP |
 | --- | --- | --- | --- |
-| AtomS3（C123） | `firmware/tools/build.sh` | `python3 firmware/tools/package.py` | `firmware/build-atoms3/muse-relay-atoms3-0.1.7.zip` |
-| AtomS3 Lite（C124） | `firmware/tools/build.sh atoms3-lite` | `python3 firmware/tools/package.py --build-dir firmware/build-atoms3-lite` | `firmware/build-atoms3-lite/muse-relay-atoms3-lite-0.1.7.zip` |
+| AtomS3（C123） | `firmware/tools/build.sh` | `python3 firmware/tools/package.py` | `firmware/build-atoms3/muse-relay-atoms3-0.1.9.zip` |
+| AtomS3 Lite（C124） | `firmware/tools/build.sh atoms3-lite` | `python3 firmware/tools/package.py --build-dir firmware/build-atoms3-lite` | `firmware/build-atoms3-lite/muse-relay-atoms3-lite-0.1.9.zip` |
 
 SDK の取得先は `.local/hardware/muse-gadget-sdk` です。別の場所を使う場合は
 `MUSE_SDK_CHECKOUT` を指定します。使用する SDK は
-`c3d58c66a02bfea44847e0345714507166656bed` に固定しています。
+`a5f809f621c4cbdbd37336fe17e7cdb74cebf3fe` に固定しています。
 ZIP には各バイナリー、初回用の `flash_args`、アプリのみを更新する `flash_app_args`、
 ライセンスと SHA-256 一覧が入ります。
+
+旧 SDK のチェックアウトは保管し、更新時はビルド前に `MUSE_SDK_CHECKOUT` に新しいパスを指定してください。旧版の機種別 ZIP、署名済みの `muse-relay.bin`、SHA-256、SDK コミットをビルド先の外に保存します。
 
 ビルド時の SDK 設定には利用者のトークンを入れません。トークンと URL は USB から
 後で機器に保存します。`firmware/sdkconfig.local` は任意の開発用上書きで、Git の
@@ -136,13 +138,15 @@ Wi-Fi、Muse のペアリングと SDK トークン、中継設定は `0x11000` 
 
 ## 中継サーバーからの FW 更新
 
-初回、または OTA 非対応版からの移行は上記の USB 手順で 0.1.7 を導入します。既に 0.1.4 以降の OTA 対応版なら、中継経由で更新できます。対応する HTTPS 中継は待機中の端末に次の版を配布できます。従来のジョブ API だけを持つ中継でも、これまでどおり会話できます。
+初回、または OTA 非対応版からの移行は上記の USB 手順で 0.1.9 を導入します。既に 0.1.4 以降の OTA 対応版なら、中継経由で更新できます。対応する HTTPS 中継は待機中の端末に次の版を配布できます。従来のジョブ API だけを持つ中継でも、これまでどおり会話できます。
 
 端末はジョブ取得時に `X-Muse-Target` と `X-Muse-Version` を送ります。対象機種は `muse-relay/atoms3/8m-ab-v1` または `muse-relay/atoms3-lite/8m-ab-v1` です。管理者が配布を指定した場合、中継は `"job": null` の応答に `firmware` を追加し、対象の `target`、3つの整数をドットで結んだ版の文字列 `version`、バイト数 `size`、小文字の `sha256`、1以上の整数 `generation` を返します。ZIP 内の署名付き `muse-relay.bin` を、同じ中継の `GET /device/firmware/{sha256}` から端末認証付きで配信し、正確な Content-Length を返してください。
 
 端末は非稼働スロットに書き込み、ハッシュ・署名・機種・プロジェクト・版を照合します。再起動後は5分以内に Muse 接続と中継ジョブ取得が成功すると新版が確定し、失敗時は旧版に戻ります。`POST /device/firmware/status` は試行識別子 `attempt`（ハッシュ.世代）、実行版 `version`、スロット `slot` と状態 `status`（検証中 `verifying`、確定 `confirmed`、旧版稼働 `previous_running`）を伝えます。転送失敗の原因を解消して同じ版を再配布するときは世代を増やします。USB 復旧では実際の起動スロットとパーティション表を必ず確認してください。ZIP のアプリ専用書き込み先は ota_0 起動時の値です。
 
-### 参考中継で 0.1.7 を配る
+更新確定後に旧版へ戻す場合は、先に中継で新版の配布を停止します。中継経由では現在より新しい版だけを受け付けます。保存した旧版のハッシュ、対象機種、端末のパーティション表、実際の起動スロットを照合してから、上記の USB 手順でアプリだけを書き戻してください。再起動後に版、Muse 接続、中継への新しい認証済みポーリングを確認します。
+
+### 参考中継で 0.1.9 を配る
 
 Node.js 版と Cloudflare Workers 版は、運用者が選んだ1機種分のアプリを配信できます。各中継は1台の ATOM 用です。機種別 ZIP をリリースの `SHA256SUMS` と照合してから展開します。ZIP 内の `SHA256SUMS` の `muse-relay.bin` 行から SHA-256 を取得してください。
 
@@ -152,7 +156,7 @@ Node.js 版と Cloudflare Workers 版は、運用者が選んだ1機種分のア
 
 ## USB を使わない診断と復旧
 
-0.1.7 の端末は、Wi-Fi が使える間、会話のジョブ取得と独立して約60秒ごと、または状態変化時に診断を中継へ送ります。旧版の端末も通常の会話を続けられます。公開用の中継を自分で設置し、次の手順で管理画面を有効にしてください。
+0.1.7 以降の端末は、Wi-Fi が使える間、会話のジョブ取得と独立して約60秒ごと、または状態変化時に診断を中継へ送ります。旧版の端末も通常の会話を続けられます。公開用の中継を自分で設置し、次の手順で管理画面を有効にしてください。
 
 1. この端末専用の管理者トークンを生成します。下のコマンドはローカルにトークンを保存し、設定用のハッシュを表示します。既存ファイルがある場合はハッシュの計算だけを行います。
 

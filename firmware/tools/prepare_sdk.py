@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 import subprocess
 
-SDK_COMMIT = "c3d58c66a02bfea44847e0345714507166656bed"
+SDK_COMMIT = "a5f809f621c4cbdbd37336fe17e7cdb74cebf3fe"
 SDK_URL = "https://github.com/facebookincubator/muse-gadget-sdk.git"
 
 
@@ -22,30 +22,31 @@ def main():
         raise SystemExit(f"SDK revision differs; expected {SDK_COMMIT}. Use a separate checkout.")
     source = checkout / "esp32/main/sdk_token_console.c"
     data = source.read_text()
-    marker = "/* Muse Relay serial hook; see firmware/tools/prepare_sdk.py. */"
-    if marker not in data:
-        anchor = "bool sdk_token_console_command(const char *line) {\n"
-        if data.count(anchor) != 1 or data.count("#define COMMAND_LINE_MAX 96") != 1:
-            raise SystemExit("SDK console source changed; refusing to guess patch placement")
-        data = data.replace(anchor, marker + "\nextern bool muse_relay_console_command(const char *line);\n"
-                            + anchor + "    if (muse_relay_console_command(line)) return true;\n")
-    # Accept a complete 1 KiB gateway token without overrunning the console
-    # line, USB receive ring or task stack. Also upgrade our older local hook.
-    for old in ("#define COMMAND_LINE_MAX 96", "#define COMMAND_LINE_MAX 384"):
-        if data.count(old) == 1:
-            data = data.replace(old, "#define COMMAND_LINE_MAX 1280")
-    if data.count("#define COMMAND_LINE_MAX 1280") != 1:
-        raise SystemExit("SDK console line limit changed; refusing to guess patch placement")
+    # Provision only over the wired reader. Leave the SDK's shared command
+    # handler and physical-presence check intact. Both task stacks are now
+    # 4096 bytes upstream. The relay still needs room for a 1 KiB token
+    # plus its command prefix and a full command arriving in one USB burst.
     for old, new in (
-        ("cfg.rx_buffer_size = 256;", "cfg.rx_buffer_size = 2048;"),
-        ('xTaskCreate(usj_task, "sdk_token_usj", 3072,', 'xTaskCreate(usj_task, "sdk_token_usj", 4096,'),
-        ('xTaskCreate(uart_task, "sdk_token_uart", 3072,', 'xTaskCreate(uart_task, "sdk_token_uart", 4096,'),
+        ("#define COMMAND_LINE_MAX 1024", "#define COMMAND_LINE_MAX 1280"),
+        ("cfg.rx_buffer_size = COMMAND_LINE_MAX;", "cfg.rx_buffer_size = 2048;"),
+        ("static void feed(line_reader_t *r, char c) {",
+         "/* Muse Relay serial hook; see firmware/tools/prepare_sdk.py. */\n"
+         "extern bool muse_relay_console_command(const char *line);\n"
+         "static void feed(line_reader_t *r, char c) {"),
+        ("    if (!r->overflow && r->buf[0] == '>' && !muse_local_press_console(r->buf + 1)) sdk_token_console_command(r->buf + 1);",
+         "    if (!r->overflow && r->buf[0] == '>') {\n"
+         "        const char *line = r->buf + 1;\n"
+         "        if (!muse_local_press_console(line) && !muse_relay_console_command(line))\n"
+         "            sdk_token_console_command(line);\n"
+         "    }"),
     ):
-        if data.count(old) == 1:
-            data = data.replace(old, new)
-        elif data.count(new) != 1:
-            raise SystemExit("SDK console limits changed; refusing to guess patch placement")
-    source.write_text(data)
+        if data.count(new) == 1:
+            continue
+        if data.count(old) != 1:
+            raise SystemExit("SDK serial console changed; refusing to guess patch placement")
+        data = data.replace(old, new)
+    if data != source.read_text():
+        source.write_text(data)
     noise = checkout / "esp32/main/noise_control.cpp"
     data = noise.read_text()
     # Reuse the SDK's compact outbound sizes, while the headless/no-board

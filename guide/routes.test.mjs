@@ -82,6 +82,10 @@ test('all nine pages contain translated titles, actions, navigation, and languag
       ['strong', 'Relay through an ESP32 device'],
       ['strong', 'Relay through a Linux computer'],
       ['strong', 'Custom relay server'],
+      ['span', 'No dedicated relay device'],
+      ['span', 'Muse Gadget SDK · Separate adapter'],
+      ['summary', 'Muse chat destination (optional)'],
+      ['dd', 'Set the destination in your Muse-side handler.'],
       ['summary', 'Share phone location (optional)'],
       ['a', 'Update an existing relay for 0.3.30'],
       ['summary', 'Update from 0.3.36 to 0.4.1'],
@@ -107,7 +111,7 @@ test('all nine pages contain translated titles, actions, navigation, and languag
       for (const [name, value] of [['href', languageHref(target)], ['lang', target], ['hreflang', target]]) assert.ok(tag.includes(`${name}="${value}"`), `${code}: language link ${name}`);
       if (target === code) assert.ok(tag.includes('aria-current="page"'));
     }
-    for (const anchor of ['setup', 'connection', 'voice', 'relay', 'feedback', 'g2muse', 'reply-suggestions-upgrade']) assert.ok(html.includes(`id="${anchor}"`));
+    for (const anchor of ['setup', 'connection', 'chat-destination', 'voice', 'relay', 'feedback', 'g2muse', 'reply-suggestions-upgrade']) assert.ok(html.includes(`id="${anchor}"`));
     assert.ok(html.includes('src="/app.js"') && html.includes('href="/style.css"'));
     assert.ok(html.includes(`/docs/relay-setup${code === 'ja' ? '.ja' : ''}.md`));
     assert.ok(html.includes(`/docs/relay-setup${code === 'ja' ? '.ja' : ''}.md#relay-upgrade`));

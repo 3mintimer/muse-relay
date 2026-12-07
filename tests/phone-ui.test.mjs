@@ -81,6 +81,64 @@ async function swipeToControl(touch, control) {
   assert.fail(`Vertical swipes could not reach ${control}: ${JSON.stringify(positions.slice(-5))}`);
 }
 
+test('phone applies the Muse chat destination after editing and scrolling', { timeout: 45_000 }, async t => {
+  const snapshot = { messages: [], spaces: [], chat_destination: { mode: 'default' },
+    device: { connected: true, chat_destinations: true } };
+  const { page, touch } = await openPhone(t, snapshot, { language: 'ja', theme: 'dark' });
+  const writes = [];
+  await page.route('**/v1/chat/destination', route => {
+    assert.equal(route.request().method(), 'PUT');
+    assert.equal(route.request().headers().authorization, 'Bearer test');
+    snapshot.chat_destination = route.request().postDataJSON();
+    writes.push(snapshot.chat_destination);
+    return route.fulfill({ json: snapshot.chat_destination });
+  });
+  await page.setViewportSize({ width: 320, height: 660 });
+  const button = name => page.getByRole('button', { name, exact: true });
+  const group = page.locator('[data-group="destination"]');
+  await button('設定').tap();
+  const connection = page.locator('[data-group="connection"]');
+  await connection.locator(':scope > summary').tap();
+  await connection.getByRole('radio', { name: /GitHub Gist.*専用の中継機器なし/ }).check();
+  assert.equal(await group.count(), 0);
+  await connection.getByRole('radio', { name: /Muse Gadget SDK.*対応 ESP32 または Linux/ }).check();
+  await connection.locator(':scope > summary').tap();
+  await group.locator('summary').getByText('Muse のチャット先', { exact: true }).waitFor();
+  await group.getByText('中継専用サイドチャット', { exact: true }).first().waitFor();
+  await group.locator('summary').tap();
+  const mode = group.getByRole('combobox', { name: 'チャット先' });
+  const apply = button('チャット先を適用');
+  assert.ok(await apply.isDisabled());
+  await mode.selectOption('side');
+  const input = group.getByRole('textbox', { name: 'サイドチャット ID' });
+  await input.fill('invalid/id');
+  assert.ok(await apply.isDisabled());
+  await input.fill('work-chat-a');
+  await input.focus();
+  await page.evaluate(() => {
+    Object.defineProperty(visualViewport, 'height', { configurable: true, value: 320 });
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  await swipeToControl(touch, apply);
+  await swipeToControl(touch, input);
+  const point = await swipeToControl(touch, apply);
+  await page.touchscreen.tap(point.x, point.y);
+  await group.getByRole('status').filter({ hasText: '次に送るチャットから適用されます。' }).waitFor();
+  assert.deepEqual(writes, [{ mode: 'side', session_id: 'work-chat-a' }]);
+  assert.equal(await input.inputValue(), 'work-chat-a');
+  assert.ok(await apply.isDisabled());
+  await page.reload();
+  await page.setViewportSize({ width: 390, height: 710 });
+  await button('設定').tap();
+  await group.locator('summary').getByText('サイドチャットを指定', { exact: true }).waitFor();
+  await group.locator('summary').tap();
+  assert.equal(await input.inputValue(), 'work-chat-a');
+  await mode.selectOption('main');
+  await apply.tap();
+  await group.locator('summary').getByText('メインチャット', { exact: true }).waitFor();
+  assert.deepEqual(writes, [{ mode: 'side', session_id: 'work-chat-a' }, { mode: 'main' }]);
+});
+
 test('a dashboard request combines display formats, survives editing and sends only on user request', { timeout: 45_000 }, async t => {
   const { page, touch } = await openPhone(t);
   const posts = [];

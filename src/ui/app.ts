@@ -1,4 +1,4 @@
-import type { AppController, Attachment, Settings, Snapshot, Space, SpaceItem, Message } from '../core/types';
+import type { AppController, Attachment, ChatDestination, Settings, Snapshot, Space, SpaceItem, Message } from '../core/types';
 import { unreadMessageIds } from '../core/chat';
 import { avatarDisplay } from '../core/motions';
 import { headAngleDial } from './head-angle';
@@ -13,7 +13,7 @@ import '../../guide/web/space-samples.css';
 import { sliderValue } from '../../protocol/space-controls.mjs';
 
 type View = 'chat' | 'spaces' | 'settings' | 'shortcuts';
-type FeedbackLocation = 'page' | 'connection' | 'save' | 'prompts' | 'voice' | 'avatar';
+type FeedbackLocation = 'page' | 'connection' | 'save' | 'prompts' | 'voice' | 'avatar' | 'destination';
 type SpaceAddPage = 'choose' | 'samples' | 'create' | 'prompt' | 'receive' | 'register';
 type SpaceExample = SpaceSample['id'];
 
@@ -48,6 +48,7 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
   let feedbackLocation: FeedbackLocation = 'page';
   let testResult: Snapshot | null = null;
   let testedSignature = '';
+  let destinationDraft: { connection: string; mode: ChatDestination['mode']; session: string } | undefined;
   let tutorial = false;
   let tutorialMode: 'chat' | 'spaces' = 'chat';
   let tutorialStep = 0;
@@ -164,11 +165,11 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
       el('tr', '', el('th', '', label), ...[gist, gadget, custom].map(value => el('td', '', value)));
     body.append(el('table', 'capability-table', el('thead', '', row('', 'Gist', 'Gadget', relayName('custom'))), el('tbody', '',
       row(t('チャット・スペース', 'Chat & Spaces'), '✓', '✓'), row(t('画像を受信', 'Receive images'), '✓', '✓'), row('Soniox', '✓', '✓', '✓'),
-      row(t('追加の機器', 'Extra hardware'), '—', t('必要', 'Required'), '—'),
+      row(t('中継に使う機器', 'Relay device'), '—', 'ESP32 / Linux'),
       row(t('機器の接続状態', 'Device status'), '—', '✓', '—'),
       row(voiceTitle('muse'), t('Muse側で対応', 'Muse handler'), 'SDK → Muse'),
       row(t('画像を送信', 'Send images'), t('Muse側で対応', 'Muse handler'), t('中継による', 'Relay dependent')))));
-    body.append(el('p', 'message-body', t('GistはMuse側に監視・処理の実装が必要です。Gadgetはペアリング済み機器とHTTPS中継を使います。', 'Gist needs a watcher and handler on the Muse side. Gadget uses a paired device and an HTTPS relay.')),
+    body.append(el('p', 'message-body', t('Gist は Muse 側の監視・処理を使います。Gadget は HTTPS 中継と、対応 ESP32 または Linux アダプターを使います。', 'Gist uses a watcher and handler on the Muse side. Gadget uses an HTTPS relay with a supported ESP32 or a Linux adapter.')),
       el('p', 'message-body', relayName('custom') + ' · ' + t('Museとの接続方法は自分で設定', 'Choose how your server connects to Muse')));
     return body;
   }
@@ -216,7 +217,7 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
     return mode === 'gadget' ? 'Muse Gadget SDK' : t('カスタム中継サーバー', 'Custom relay server');
   }
   function relayIcon(mode: Settings['relay']): IconName {
-    return mode === 'gist' ? 'cloud' : mode === 'gadget' ? 'home' : 'network';
+    return mode === 'gist' ? 'cloud' : 'network';
   }
   function audioRelay(settings = draft) {
     return settings.relay === 'gist' ? 'GitHub Gist' : t('HTTPS 中継', 'HTTPS relay');
@@ -228,7 +229,7 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
     const nodes: [string, IconName, string?][] = [
       ['G2', 'glasses'], [t('スマホ', 'Phone'), 'phone'],
       ...(settings.relay === 'custom' ? [[relayName('custom'), 'network'] as [string, IconName]] : settings.relay === 'gist' ? [[t('GitHub Gist', 'GitHub Gist'), 'cloud'] as [string, IconName]] : [
-        [t('HTTPS 中継', 'HTTPS relay'), 'network'] as [string, IconName], ['Muse Gadget', 'home', t('自宅', 'At home')] as [string, IconName, string],
+        [t('HTTPS 中継', 'HTTPS relay'), 'network'] as [string, IconName], ['Muse Gadget', 'network', 'ESP32 / Linux'] as [string, IconName, string],
       ]), ['Muse', 'chat'],
     ];
     const track = el('ol', 'flow-track');
@@ -254,7 +255,7 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
     group.append(el('span', `status-pill ${s.glasses ? 'is-ready' : ''}`, icon('glasses'), t(s.glasses ? 'G2 接続済み' : 'G2 未接続', s.glasses ? 'G2 connected' : 'G2 not connected')));
     const relay = s.settings.relay === 'gist' ? 'Gist' : s.settings.relay === 'gadget' ? 'Muse Gadget' : relayName('custom');
     group.append(el('span', `status-pill ${s.connected ? 'is-ready' : ''}`, icon(s.settings.relay === 'gist' ? 'cloud' : 'network'), s.connected ? t('{relay} 接続済み', '{relay} connected', { relay }) : t('{relay} 未接続', '{relay} not connected', { relay })));
-    if (s.settings.relay === 'gadget') group.append(el('span', 'status-pill', icon('home'), s.snapshot.device?.connected ? t('機器 オンライン', 'Device online') : t('機器 応答待ち', 'Waiting for device')));
+    if (s.settings.relay === 'gadget') group.append(el('span', 'status-pill', icon('network'), s.snapshot.device?.connected ? t('機器 オンライン', 'Device online') : t('機器 応答待ち', 'Waiting for device')));
     if (s.displaySleeping) {
       const label = el('span', 'display-sleeping-label', icon('pause'), t('G2 表示は非表示中', 'G2 display hidden')); label.setAttribute('role', 'status');
       group.append(el('div', 'display-sleeping', label,
@@ -281,8 +282,11 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
       const input = el('input', 'even-radio'); input.type = 'radio'; input.name = 'relay'; input.value = mode; input.checked = selected;
       focusKey(input, `relay-${mode}`);
       input.addEventListener('change', () => { changed('relay', mode); testResult = null; render(); });
+      const description = mode === 'gist' ? t('専用の中継機器なし', 'No dedicated relay device')
+        : mode === 'gadget' ? t('対応 ESP32 または Linux（要アダプター）', 'Compatible ESP32 or Linux with an adapter')
+        : t('Museとの接続方法は自分で設定', 'Choose how your server connects to Muse');
       const label = el('label', `relay-choice ${selected ? 'is-selected' : ''}`, icon(relayIcon(mode)),
-        el('span', 'choice-copy', el('strong', '', relayName(mode)), el('span', '', mode === 'gist' ? t('追加の機器なし', 'No extra hardware') : mode === 'custom' ? t('Museとの接続方法は自分で設定', 'Choose how your server connects to Muse') : t('自宅の機器（例: ATOM S3）', 'Home device, e.g. ATOM S3'))), input);
+        el('span', 'choice-copy', el('strong', '', relayName(mode)), el('span', '', description)), input);
       choices.append(label);
     }
     return el('div', '', choices, flow(), withHint(el('div', 'feature-strip', icon('chat'), icon('spaces'), icon('image'), el('span', '', t('チャット・スペース・画像受信', 'Chat · Spaces · receive images'))), t('中継方式の違い', 'Compare relay methods'), capabilityHelp));
@@ -1065,6 +1069,74 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
     el('div', 'even-card', toggle(t('表示と同時に録音', 'Record on wake'), draft.headWakeMic, value => { changed('headWakeMic', value); render(); })));
     return group;
   }
+  function chatDestinationSettings() {
+    if (draft.relay === 'gist') return;
+    const connection = signature();
+    const savedConnection = connection === signature(controller.state.settings);
+    const snapshot = savedConnection && controller.state.connected ? controller.state.snapshot : undefined;
+    const current = snapshot?.chat_destination;
+    if (draft.relay === 'custom' && !current) return;
+
+    const title = t('Muse のチャット先', 'Muse chat destination');
+    if (!current) {
+      const hint = !savedConnection ? t('先に中継の接続設定を保存してください。', 'Save the relay connection first.')
+        : snapshot ? t('チャット先の切り替えには対応する中継が必要です。', 'Chat switching requires an updated relay.')
+        : t('中継の接続を待っています。', 'Waiting for the relay connection.');
+      return settingsGroup('destination', title, '', small(hint));
+    }
+
+    const labels = {
+      default: t('中継専用サイドチャット', 'Dedicated relay side chat'),
+      main: t('メインチャット', 'Main chat'),
+      side: t('サイドチャットを指定', 'Specify a side chat'),
+    };
+    const currentSession = current.mode === 'side' ? current.session_id : '';
+    const edit = destinationDraft?.connection === connection ? destinationDraft : { connection, mode: current.mode, session: currentSession };
+    const supportsSwitching = snapshot.device?.chat_destinations === true;
+    const modeLabel = t('チャット先', 'Chat destination');
+    const picker = el('select', 'compact-select');
+    focusKey(picker, 'chat-destination-mode'); picker.setAttribute('aria-label', modeLabel);
+    for (const mode of ['default', 'main', 'side'] as const) {
+      const option = el('option', '', labels[mode]);
+      option.value = mode; option.selected = mode === edit.mode;
+      option.disabled = mode !== 'default' && !supportsSwitching;
+      picker.append(option);
+    }
+    picker.disabled = !editable();
+    onSelect(picker, mode => {
+      destinationDraft = { ...edit, mode: mode as ChatDestination['mode'] };
+      uiError = ''; uiNotice = ''; render();
+    });
+    const card = el('div', 'even-card', el('label', 'even-row select-row chat-destination-row', el('span', 'even-row-label', modeLabel), picker));
+    const session = edit.session.trim();
+    if (edit.mode === 'side') {
+      const label = t('サイドチャット ID', 'Side chat ID');
+      const input = el('input', 'even-input');
+      input.type = 'text'; input.value = edit.session; input.maxLength = 80; input.autocomplete = 'off';
+      input.spellcheck = false; input.setAttribute('autocapitalize', 'none'); input.setAttribute('aria-label', label);
+      input.disabled = !editable(); focusKey(input, 'chat-destination-session');
+      input.addEventListener('input', event => {
+        const field = event.currentTarget as HTMLInputElement;
+        destinationDraft = { connection, mode: 'side', session: field.value };
+        uiError = ''; uiNotice = ''; scheduleRender();
+      });
+      card.append(el('div', 'chat-destination-detail', el('label', 'field', el('span', 'field-label', label), input),
+        small(t('Muse の session_id を入力します。未使用の ID では初回送信時にチャットが作成されます。',
+          'Enter the Muse session_id. An unused ID creates a chat on the first send.'))));
+    }
+    if (!supportsSwitching) card.append(el('div', 'chat-destination-detail', small(t('切り替えには、チャット先の指定に対応するファームウェアまたはアダプターが必要です。',
+      'Chat switching requires firmware or an adapter that supports it.'))));
+    const changed = edit.mode !== current.mode || (edit.mode === 'side' && session !== currentSession);
+    const applicable = edit.mode === 'default' || (supportsSwitching && (edit.mode === 'main' || /^[A-Za-z0-9-]{1,80}$/.test(session)));
+    const apply = button(working && feedbackLocation === 'destination' ? t('反映中…', 'Applying…') : t('チャット先を適用', 'Apply chat destination'), () => {
+      void run(async () => {
+        await controller.setChatDestination(edit.mode === 'side' ? { mode: 'side', session_id: session } : { mode: edit.mode });
+        destinationDraft = undefined;
+        uiNotice = t('次に送るチャットから適用されます。', 'Applies to the next chat you send.');
+      }, 'destination');
+    }, { icon: 'check', className: 'full-width', disabled: !editable() || !changed || !applicable });
+    return settingsGroup('destination', title, labels[current.mode], card, apply, notifications('destination'));
+  }
   function settingsContent() {
     const content = el('div', 'settings-content', el('h2', 'page-title', t('設定', 'Settings')));
     const storage = controller.state.persistence;
@@ -1075,6 +1147,8 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
     content.append(settingsGroup('connection', t('接続', 'Connection'), relayName(draft.relay), relayChoice(), credentials(), checkButton(), checkSummary(), promptPanel(), el('div', 'even-card',
       select('pollSeconds', t('通常の受信間隔', 'Normal receive interval'), [[5, t('5 秒', '5 seconds')], [15, t('15 秒', '15 seconds')], [30, t('30 秒', '30 seconds')], [60, t('60 秒', '60 seconds')]]),
       draft.relay!=='gist'?el('div','even-row',el('span','even-row-label',t('送信後の受信間隔', 'Receive interval after sending')),el('span','muted',t('自動で1秒', '1 second automatically'))):null)));
+    const destinationSettings = chatDestinationSettings();
+    if (destinationSettings) content.append(destinationSettings);
     content.append(settingsGroup('location', t('現在地', 'Location'), draft.shareLocation ? t('オン', 'On') : t('オフ', 'Off'),
       toggle(t('現在地を中継先と共有', 'Share location with relay'), draft.shareLocation, value => { changed('shareLocation', value); render(); },
         t('メッセージはすぐに送信します。5分以内に取得した座標が Muse のチャットに表示されることがあります。', 'Chat sends immediately. Coordinates from the last five minutes can appear in your Muse conversation.')),

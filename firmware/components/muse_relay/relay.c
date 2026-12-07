@@ -220,7 +220,8 @@ static bool post_event(const char *job_id, const char *type, const char *field, 
              (unsigned long)++s_event_seq);
     cJSON_AddStringToObject(event, "job_id", job_id);
     cJSON_AddStringToObject(event, "event_id", event_id);
-    cJSON_AddStringToObject(event, "session_id", s_active_session);
+    if (s_active_session[0]) cJSON_AddStringToObject(event, "session_id", s_active_session);
+    else cJSON_AddNullToObject(event, "session_id");
     cJSON_AddStringToObject(event, "type", type);
     if (s_subscription_fresh && !strcmp(type, "muse_ack"))
         cJSON_AddBoolToObject(event, "subscription_fresh", true);
@@ -295,7 +296,8 @@ static void cancel_turn(int64_t note, int64_t sub)
 static int64_t subscribe_chat(void)
 {
     char body[128];
-    snprintf(body, sizeof(body), "{\"session_id\":\"%s\"}", s_active_session);
+    if (s_active_session[0]) snprintf(body, sizeof(body), "{\"session_id\":\"%s\"}", s_active_session);
+    else strcpy(body, "{}");
     lock(); s_sub_done = false; s_sub_status = 0; unlock();
     int64_t id = open_noise("/chat/subscribe", false);
     if (id && !noise_ctrl_req_send(id, body, strlen(body), true, 2000)) {
@@ -329,14 +331,17 @@ static bool bind_ack(void)
     const char *session = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(result, "session_id"));
     cJSON *error = cJSON_GetObjectItemCaseSensitive(ack, "error");
     cJSON *result_error = cJSON_GetObjectItemCaseSensitive(result, "error");
+    bool thread = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(result, "is_thread"));
+    bool main = !s_active_session[0];
+    bool correct_chat = main ? !thread && (!session || strlen(session) <= RELAY_CHAT_ID_BYTES)
+                             : thread && session && !strcmp(session, s_active_session);
     bool ok = id && *id && strlen(id) <= RELAY_CHAT_ID_BYTES
         && (!parent || strlen(parent) <= RELAY_CHAT_ID_BYTES)
-        && session && !strcmp(session, s_active_session)
-        && cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(result, "is_thread"))
+        && correct_chat
         && (!error || cJSON_IsNull(error) || cJSON_IsFalse(error))
         && (!result_error || cJSON_IsNull(result_error) || cJSON_IsFalse(result_error));
     if (ok) {
-        lock(); relay_chat_bind(id, parent ? parent : "", s_subscription_fresh); unlock();
+        lock(); relay_chat_bind(id, parent ? parent : "", s_subscription_fresh, main ? session : NULL); unlock();
     }
     cJSON_Delete(ack);
     return ok;
@@ -349,7 +354,7 @@ static bool post_chat_row(const char *job_id, const relay_chat_event_t *row, boo
     cJSON_AddStringToObject(event, "type", "event");
     cJSON_AddStringToObject(event, "event", done ? "delta.message_done" : row->event);
     cJSON_AddStringToObject(payload, "message_id", row->id);
-    cJSON_AddStringToObject(payload, "session_id", row->session);
+    if (row->session[0]) cJSON_AddStringToObject(payload, "session_id", row->session);
     if (row->parent[0]) cJSON_AddStringToObject(payload, "reply_to_message_id", row->parent);
     if (!done && row->text_len) cJSON_AddStringToObject(payload, "text", row->text);
     cJSON_AddItemToObject(event, "payload", payload);
@@ -363,7 +368,7 @@ static bool post_chat_row(const char *job_id, const relay_chat_event_t *row, boo
     return ok;
 }
 
-static void run_job(const char *job_id, size_t expected, const char *session)
+static void run_job(const char *job_id, size_t expected, const char *session, bool shared)
 {
     relay_led_set_state(RELAY_LED_BUSY);
     s_terminal = false;
@@ -373,7 +378,7 @@ static void run_job(const char *job_id, size_t expected, const char *session)
     s_generation++; s_overflow = false; s_ack_done = false; s_ack_status = 0; s_ack_len = 0; s_ack[0] = 0;
     s_sub_done = false; s_sub_status = 0;
     s_noise_failure = 0;
-    relay_chat_begin(session);
+    relay_chat_begin(session, shared);
     unlock();
     int64_t note = 0, sub = 0;
     const char *failure = NULL;
@@ -391,7 +396,7 @@ static void run_job(const char *job_id, size_t expected, const char *session)
         if (subscribe_status || !noise_ctrl_is_connected()) break;
         vTaskDelay(pdMS_TO_TICKS(100));
     }
-    if (subscribe_status == 404) {
+    if (subscribe_status == 404 && session[0]) {
         s_subscription_fresh = true;
         cancel_turn(0, sub); // Invalidate any trailing callback from the 404 stream.
         sub = 0;
@@ -454,7 +459,7 @@ download_done:
         if (ack_done && !sent_ack) {
             if (ack_status != 200) { failure = "muse_request_rejected"; break; }
             // ACK is immutable once the callback has marked it complete.
-            if (!bind_ack()) { failure = "muse_side_chat_not_acknowledged"; break; }
+            if (!bind_ack()) { failure = "muse_chat_not_acknowledged"; break; }
             if (!post_event(job_id, "muse_ack", "body", s_ack)) { failure = "relay_event_upload_failed"; break; }
             sent_ack = true;
             if (s_terminal) break;
@@ -553,6 +558,7 @@ static void relay_task(void *unused)
         }
         esp_http_client_set_header(s_http, "X-Muse-Target", relay_ota_target());
         esp_http_client_set_header(s_http, "X-Muse-Version", esp_app_get_description()->version);
+        esp_http_client_set_header(s_http, "X-Muse-Chat-Destinations", "1");
         int code = request("/device/jobs", HTTP_METHOD_GET, NULL);
         int transport=0, tls=0;
         if (s_http_transport_failed) {
@@ -574,15 +580,21 @@ static void relay_task(void *unused)
                 atomic_store(&s_last_poll_code, code);
             }
             const char *id = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(job, "id"));
-            const char *session = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(job, "session_id"));
+            cJSON *session_field = cJSON_GetObjectItemCaseSensitive(job, "session_id");
+            cJSON *mode_field = cJSON_GetObjectItemCaseSensitive(job, "chat_mode");
+            const char *session = cJSON_GetStringValue(session_field);
+            const char *mode = cJSON_GetStringValue(mode_field);
+            bool main = mode && !strcmp(mode, "main") && cJSON_IsNull(session_field);
+            bool side = (!mode_field || (mode && !strcmp(mode, "side"))) && valid_session(session);
             cJSON *bytes = cJSON_GetObjectItemCaseSensitive(job, "request_bytes");
-            if (valid_id(id) && valid_session(session) && cJSON_IsNumber(bytes) && bytes->valuedouble > 0
+            if (valid_id(id) && (main || side) && cJSON_IsNumber(bytes) && bytes->valuedouble > 0
                 && bytes->valuedouble <= MAX_REQUEST_BYTES) {
                 char own_id[81]; strcpy(own_id, id);
-                char own_session[RELAY_CHAT_ID_BYTES + 1]; strcpy(own_session, session);
+                char own_session[RELAY_CHAT_ID_BYTES + 1]; strcpy(own_session, main ? "" : session);
+                bool shared = mode_field != NULL;
                 size_t length = (size_t)bytes->valuedouble;
                 cJSON_Delete(root);
-                if (diag_claim_after_poll(D_JOB)) run_job(own_id, length, own_session);
+                if (diag_claim_after_poll(D_JOB)) run_job(own_id, length, own_session, shared);
             } else {
                 if (cJSON_IsNull(job) && cJSON_IsObject(cJSON_GetObjectItem(root,"firmware")) && diag_claim_after_poll(D_OTA)) {
                     relay_ota_offer(cJSON_GetObjectItemCaseSensitive(root, "firmware"), s_http,

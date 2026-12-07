@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import {
-  MAX_BODY, LEASE_MS, HttpError, fail, equal, validateConfig, validateRequest, isOriginAllowed,
+  MAX_BODY, HttpError, fail, equal, validateConfig, validateRequest, isOriginAllowed, deviceJob,
   validatePublishedMessage, validateProfile, spaceExportRoute, validateSpaceWrite, exportSpaces, prepareMuseRequest, buildMuseRequest, fingerprint,
   replySuggestionsRequestId, authenticateReplySuggestionsWriter,
   emptyState, validateState, createMachine, byteLength,
@@ -104,7 +104,8 @@ export async function createRelay(options) {
         const data = await upstream.json(); if (typeof data.api_key !== 'string') fail(502, 'soniox_invalid_response');
         return send(res, 200, { api_key: data.api_key, expires_at: data.expires_at });
       }
-      const body = ['POST', 'PUT'].includes(req.method) ? await readJson(req, suggestionsId ? 4096 : MAX_BODY) : undefined;
+      const setDestination = req.method === 'PUT' && path === '/v1/chat/destination';
+      const body = ['POST', 'PUT'].includes(req.method) ? await readJson(req, suggestionsId || setDestination ? 4096 : MAX_BODY) : undefined;
       const result = await atomic(async () => {
         machine.sweep();
         if (path.startsWith('/device/')) state.deviceSeen = now();
@@ -119,6 +120,12 @@ export async function createRelay(options) {
           const value = validateRequest(body, config.imagesEnabled);
           const prepared = prepareMuseRequest(value, config.replySuggestionsEnabled, config.chatContextEnabled);
           reply = [202, machine.addRequest(prepared, await fingerprint(value))];
+        } else if (setDestination) {
+          const previous = state.chatDestination;
+          const destination = machine.setChatDestination(body);
+          try { await persist(); }
+          catch (error) { state.chatDestination = previous; throw error; }
+          return [200, destination];
         } else if (suggestionsId) reply = [200, machine.publishReplySuggestions(suggestionsId, body)];
         else if (req.method === 'GET' && path.startsWith('/v1/files/')) {
           const name = decodeURIComponent(path.slice('/v1/files/'.length)); if (!Object.hasOwn(state.files, name)) fail(404, 'file_not_found'); reply = [200, state.files[name]];
@@ -133,8 +140,8 @@ export async function createRelay(options) {
           reply = [200, machine.setProfile(profile)];
         }
         else if (req.method === 'GET' && path === '/device/jobs') {
-          const job = machine.leaseNext();
-          const result = job ? { job: { id: job.request.id, kind: job.request.kind, created_at: job.request.created_at, session_id: job.request.session_id, request_bytes: job.requestBytes, lease_seconds: LEASE_MS / 1000 } }
+          const job = machine.leaseNext(req.headers['x-muse-chat-destinations'] === '1');
+          const result = job ? { job: deviceJob(job) }
             : { job: null, ...offerFirmware(firmware, req.headers['x-muse-target'], req.headers['x-muse-version']) };
           reply = [200, result];
         } else if (req.method === 'GET' && /^\/device\/jobs\/[A-Za-z0-9_-]+\/request$/.test(path)) reply = [200, buildMuseRequest(machine.takeRequest(path.split('/')[3]))];

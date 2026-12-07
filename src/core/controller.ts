@@ -1491,6 +1491,14 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
     saveSettings:settings=>guarded(()=>persistSettings(settings)),
     reloadSettings:()=>guarded(loadSettings),
     async checkConnection(settings=state.settings){return guarded(async()=>makeRelay(validateSettings({...settings,voice:'muse'})).read());},
+    async setChatDestination(destination){await guarded(async()=>{
+      const current = relay;
+      if (!(current instanceof HttpsRelay) || !state.snapshot.chat_destination) throw new Error('Relay');
+      const applied = await current.setChatDestination(destination, foregroundAbort.signal);
+      // A snapshot started before the write can still carry the previous setting.
+      await readJob?.catch(()=>{});
+      if (relay === current) { state.snapshot.chat_destination = applied; emit(); }
+    });},
     refresh:()=>guarded(()=>refresh(true)),
     sendSavedPrompt:slot=>guarded(()=>sendPreset(slot)),
     checkUsage,

@@ -116,7 +116,7 @@ function stepContent() {
   const isGist = state.route === 'gist';
   if (state.step === 0) return {
     title: t("Choose {0}", [route.app]),
-    actions: [t("Under Relay, select {0}.", [route.app]), state.route === 'linux' ? t("There is no separate Linux option in the app. Once your adapter is implemented, use the same Gadget connection.") : t("Select Next to open Connection.")],
+    actions: [t("Under Relay, select {0}.", [route.app]), ...(state.route === 'linux' ? [t("Set up your Linux adapter before checking the relay connection.")] : []), t("Select Next to open Connection.")],
     fields: [[t("Relay"), route.app], [t("Next"), '→']], link: [t("Need a relay first? →"), '#relay'],
   };
   if (state.step === 1 && state.route === 'custom') return {
@@ -218,7 +218,7 @@ function renderImplementation() {
   } else if (state.route === 'esp32') {
     steps.append(item(t("1. HTTPS relay"), t("Use the reference server's local setup UI to set the public HTTPS URL and allowed origins. Keep phone, device, and Muse keys separate.")), item(t("2. Set up the board"), t("Use firmware for your board. Set the relay URL and device key, then pair the board in Muse.")), item(t("3. Keep the device online"), t("Keep the board powered and connected while relaying. For example, you can leave it at home and use your phone on mobile data.")));
     body.append(steps, codeBlock('node server/setup.mjs'), el('p', t("Run from the project root and open http://127.0.0.1:8788. This is a setup page; deploy your HTTPS hosting separately."), 'small muted'));
-    links.append(link('Muse Gadget SDK · ESP32 ↗', `${sdk}/tree/main/esp32`), link(t("Server setup and HTTPS deployment ↗"), `${repo}/blob/main/docs/server.md`), link(t("ATOM flashing and USB setup ↗"), `${repo}/blob/main/docs/atoms3.md`), link(t("Reproduction steps and verification scope ↗"), `${repo}/blob/main/docs/public-source.md`));
+    links.append(link('Muse Gadget SDK · ESP32 ↗', `${sdk}/tree/main/esp32`), link(t("Server setup and HTTPS deployment ↗"), `${repo}/blob/main/docs/server.md`), link(t("AtomS3 / AtomS3 Lite reference setup"), `${repo}/blob/main/docs/atoms3.md`), link(t("Reproduction steps and verification scope ↗"), `${repo}/blob/main/docs/public-source.md`));
     body.append(el('p', t("Verified reference setup: a physical ATOM S3 exchanged text and received matching replies to synthetic WAV input from Muse. This does not verify the G2's physical microphone or every user's environment."), 'small muted'));
   } else {
     steps.append(item(t("1. Check an SDK round trip"), t("Follow the official BLE pairing steps. Run the command below with a fresh dedicated conversation ID and check its matching reply.")), item(t("2. Connect HTTP input and output"), t("Implement an adapter that forwards POST /v1/requests to the SDK, then saves the reply with reply_to set to the original request ID.")), item(t("3. Acceptance check"), t("GET /v1/snapshot must return the matching Muse reply and the app must display it. Do not mix replies from other conversations or requests.")));

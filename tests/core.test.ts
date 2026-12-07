@@ -477,6 +477,7 @@ test('Muse requests follow the selected voice route, keep credentials private an
     const settings={...defaults,relay,voice,sonioxAuth,sonioxApiKey:'DO-NOT-COPY-PERSONAL-KEY',relayUrl:'https://private.example.test',relayToken:'DO-NOT-COPY-RELAY',githubToken:'DO-NOT-COPY-GITHUB',sonioxTokenUrl:'https://private-speech.example.test',speakerFilter:'self' as const};
     const setup=museSetupPrompt(settings),space=spacePrompt(settings,{name:'Notes',purpose:'Read notes',formats:['text'],controls:[]}),avatar=avatarPrompt(settings);
     const motion=animationPrompt(settings);
+    if(relay==='gadget')assert.match(setup,/ESP32 board with firmware for its model, or my Linux computer with a Muse Relay adapter/);
     assert.match(motion,/16 ordered frames each at 4 fps/);assert.match(motion,/working-at-a-computer/);
     assert.match(motion,relay==='gist'?/muse-relay-motions.json/:/PUT the single record to \/v1\/spaces\/muse_relay_avatar_motion_v1/);
     for(const prompt of [setup,space,avatar,motion])assert.doesNotMatch(prompt,/DO-NOT-COPY|private.example|private-speech.example/);

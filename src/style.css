@@ -57,9 +57,13 @@ textarea.even-input { resize: vertical; line-height: 1.6; }
 .row-hint { display: block; margin-top: 3px; color: var(--even-muted); font-size: 13px; line-height: 1.45; }
 .compact-select { display: block; min-width: 0; max-width: 58%; min-height: 44px; border: 0; border-radius: 4px; background: transparent; color: var(--even-text); text-align: right; padding: 6px 3px; }
 .select-row { gap: 6px; padding-top: 6px; padding-bottom: 6px; }
-.chat-layout-row, .speaker-filter-row { flex-wrap: wrap; }
-.chat-layout-row .even-row-label, .speaker-filter-row .even-row-label { flex: 1 0 7em; }
-.chat-layout-row .compact-select, .speaker-filter-row .compact-select { flex: 0 1 auto; max-width: 100%; margin-left: auto; }
+.chat-layout-row, .speaker-filter-row, .chat-destination-row { flex-wrap: wrap; }
+.chat-layout-row .even-row-label, .speaker-filter-row .even-row-label, .chat-destination-row .even-row-label { flex: 1 0 7em; }
+.chat-layout-row .compact-select, .speaker-filter-row .compact-select, .chat-destination-row .compact-select { flex: 0 1 auto; max-width: 100%; margin-left: auto; }
+.chat-destination-detail { padding: 0 16px 12px; }
+.chat-destination-detail .field { margin-bottom: 8px; }
+.chat-destination-detail .even-help { margin: 0; }
+[data-group="destination"] .settings-group-body > .even-button { margin-top: 8px; }
 .voice-options > .even-card { margin-bottom: 16px; }
 .speaker-filter-hint { padding: 0 16px 12px; }
 .speaker-filter-hint .even-help { margin: 0; }

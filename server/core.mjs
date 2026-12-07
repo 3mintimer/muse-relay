@@ -41,6 +41,11 @@ export const bounded = (value, max, fallback = '') => typeof value === 'string' 
 export const timestamp = value => Number.isFinite(value) && value > 0 ? Math.floor(value) : Math.floor(Date.now() / 1000);
 export const equal = (a, b) => { if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false; let difference = 0; for (let i = 0; i < a.length; i++) difference |= a.charCodeAt(i) ^ b.charCodeAt(i); return difference === 0; };
 
+export function deviceJob(job) {
+  const { id, kind, created_at, session_id, chat_mode } = job.request;
+  return { id, kind, created_at, session_id, ...(chat_mode && { chat_mode }), request_bytes: job.requestBytes, lease_seconds: LEASE_MS / 1000 };
+}
+
 export function spaceExportRoute(method, path) {
   if (path === '/v1/spaces') return method === 'GET' ? { kind: 'read' } : method === 'PUT' ? { kind: 'replace' } : undefined;
   const id = method === 'PUT' && /^\/v1\/spaces\/([A-Za-z0-9_-]{1,100})$/.exec(path)?.[1];
@@ -324,7 +329,7 @@ export function createMachine(state, {now = Date.now, replySuggestionsEnabled = 
   function sweep() {
     for (const job of state.jobs) {
       if (TERMINAL.has(job.status)) continue;
-      if (!job.request.session_id) {
+      if (!job.request.session_id && job.request.chat_mode !== 'main') {
         if (job.deliveredAt || job.status === 'leased') { terminal(job, 'error', 'The relay now uses a dedicated Muse chat. Check the earlier request before sending again.'); continue; }
         job.requestBytes = scopeRequest(job.request, job.requestBytes);
       }
@@ -336,9 +341,10 @@ export function createMachine(state, {now = Date.now, replySuggestionsEnabled = 
     }
     if (state.jobs.length > MAX_JOBS) state.jobs = [...state.jobs.filter(job => TERMINAL.has(job.status)).slice(-(MAX_JOBS - state.jobs.filter(job => !TERMINAL.has(job.status)).length)), ...state.jobs.filter(job => !TERMINAL.has(job.status))];
   }
-  function scopeRequest(request, requestBytes) {
+  function scopeRequest(request, requestBytes, destination = { session_id: state.museSessionId }) {
     const before = byteLength(JSON.stringify(buildMuseRequest(request)));
-    request.session_id = state.museSessionId;
+    request.session_id = destination.session_id;
+    if (destination.chat_mode) request.chat_mode = destination.chat_mode;
     // Worker requestBytes includes the R2 payload; only the session-field overhead changes.
     return (requestBytes ?? before) + byteLength(JSON.stringify(buildMuseRequest(request))) - before;
   }
@@ -364,19 +370,25 @@ export function createMachine(state, {now = Date.now, replySuggestionsEnabled = 
       return { accepted: true, duplicate: true, status: existing.status, id: request.id };
     }
     const previous = state.jobs.at(-1);
+    let destination;
     if (request.kind === 'suggestion_reply') {
       const source = finalSuggestionSource(previous);
       if (!replySuggestionsEnabled || source?.id !== request.suggestion_for || !previous?.replySuggestions?.includes(request.text)) fail(409, 'reply_suggestions_changed');
       request = { ...request, kind: 'chat', suggestionContext: `The user's message is the exact reply they selected to your previous answer in this chat: ${JSON.stringify(source.text)}` };
       // Selections have no media. Compute the full packet length after resolving its parent.
       requestBytes = undefined;
+      destination = previous.request;
+    } else if (request.kind === 'chat') {
+      if (state.chatDestination?.mode === 'main') destination = { chat_mode: 'main', session_id: null };
+      if (state.chatDestination?.mode === 'side') destination = { chat_mode: 'side', session_id: state.chatDestination.session_id };
     }
     if (request.space_action) {
       const control = state.spaces.find(space=>space.id===request.space_id)?.items.find(item=>item.id===request.space_action.item_id)?.control;
       if (!matchesSpaceAction(control,request.space_action)) fail(409,'space_control_changed');
     }
     if (state.jobs.filter(job => !TERMINAL.has(job.status)).length >= 20) fail(429, 'queue_full');
-    requestBytes = scopeRequest(request, requestBytes);
+    if (destination?.chat_mode && !state.deviceChatDestinations) fail(409, 'atom_chat_destination_unsupported');
+    requestBytes = scopeRequest(request, requestBytes, destination);
     if (previous) delete previous.replySuggestions;
     const job = { request, fingerprint, requestBytes, queuedAt: now(), status: 'queued', leaseUntil: 0, eventIds: [], museIds: [], responseId: null, responseIds: [], responseText: '', afterOwnUser: false, acknowledged: false };
     state.jobs.push(job);
@@ -403,7 +415,8 @@ export function createMachine(state, {now = Date.now, replySuggestionsEnabled = 
     if (!['message.user', 'message.assistant', 'delta.message_start', 'delta.text_append', 'delta.message_done'].includes(eventName)) return;
     const payload = event.payload;
     // The outer device event proves subscription scope when Muse omits it here.
-    if ([payload.session_id, event.session_id].some(session => session !== undefined && session !== job.request.session_id)) return;
+    const sessionId = job.request.chat_mode === 'main' ? job.mainSessionId : job.request.session_id;
+    if (sessionId && [payload.session_id, event.session_id].some(session => session !== undefined && session !== sessionId)) return;
     if (!job.museIds.length) {
       const queue = beforeAck.get(job.request.id) || [];
       if (queue.length < 64 && byteLength(JSON.stringify(queue)) + byteLength(JSON.stringify(event)) <= MAX_EVENT_LINE) queue.push(event);
@@ -427,7 +440,10 @@ export function createMachine(state, {now = Date.now, replySuggestionsEnabled = 
       // A scoped self-parent is used by Muse message rows, but still needs the own-user boundary.
       if (replyId && !matches && replyId !== messageId) { reject(); return; }
       if (state.retiredMessageIds.includes(messageId) || job.rejectedIds.includes(messageId)) return;
-      if (!matches && !knownReply && !job.afterOwnUser) { reject(); return; }
+      if (!matches && !knownReply) {
+        if (job.request.chat_mode) return;
+        if (!job.afterOwnUser) { reject(); return; }
+      }
     }
     // Persisted message rows and live delta events have independent sequence numbers.
     // Ignore the old shared lastSeq field when reading pre-upgrade state.
@@ -481,7 +497,7 @@ export function createMachine(state, {now = Date.now, replySuggestionsEnabled = 
     if (!object(value) || !ID_PATTERN.test(value.job_id || '') || !ID_PATTERN.test(value.event_id || '')) fail(400, 'invalid_device_event');
     const job = state.jobs.find(job => job.request.id === value.job_id);
     if (!job) fail(404, 'job_not_found');
-    if (!job.request.session_id || value.session_id !== job.request.session_id) fail(409, 'job_session_mismatch');
+    if (job.request.session_id === undefined || value.session_id !== job.request.session_id) fail(409, 'job_session_mismatch');
     if (job.eventIds.includes(value.event_id) || TERMINAL.has(job.status)) return { ok: true, terminal: TERMINAL.has(job.status) };
     if (job.status !== 'leased') fail(409, 'job_not_leased');
     if (!['heartbeat', 'muse_ack', 'muse_event', 'muse_chunk', 'error'].includes(value.type)) fail(400, 'invalid_event_type');
@@ -493,24 +509,27 @@ export function createMachine(state, {now = Date.now, replySuggestionsEnabled = 
       if (typeof ack === 'string') { try { ack = JSON.parse(ack); } catch { fail(400, 'invalid_muse_ack'); } }
       if (!object(ack)) fail(400, 'invalid_muse_ack');
       const result = object(ack.result) ? ack.result : ack;
+      const main = job.request.chat_mode === 'main';
       if (ack.error || result.error) { terminal(job, 'error', 'Muse rejected the request.'); }
-      else if (result.session_id !== job.request.session_id || result.is_thread !== true) {
-        terminal(job, 'error', 'Muse did not acknowledge the dedicated relay chat.');
+      else if (main ? result.is_thread === true : result.session_id !== job.request.session_id || result.is_thread !== true) {
+        terminal(job, 'error', 'Muse did not acknowledge the requested chat.');
       }
       else {
         const ids = [result.message_id, result.reply_to_message_id].filter(id => typeof id === 'string' && id.length > 0 && id.length <= 200);
         if (!ids.length) terminal(job, 'error', 'Muse did not return a message identifier; delivery cannot be correlated.');
         else {
           // Device attestation of a real subscription 404. Never infer freshness from time.
-          const fresh = value.subscription_fresh === true;
+          const dedicated = !job.request.chat_mode;
+          const fresh = dedicated && value.subscription_fresh === true;
           if (fresh && state.museSessionAcknowledged && !job.freshSession) fail(409, 'fresh_session_not_available');
           if (!job.acknowledged) {
             job.afterOwnUser = fresh;
             job.freshSession = fresh;
+            if (main && typeof result.session_id === 'string') job.mainSessionId = result.session_id;
             job.acknowledged = true;
           }
           job.museIds = ids;
-          state.museSessionAcknowledged = true;
+          if (dedicated) state.museSessionAcknowledged = true;
           const queue = beforeAck.get(job.request.id) || [];
           beforeAck.delete(job.request.id);
           for (const event of queue) { if (!TERMINAL.has(job.status)) handleMuseEvent(job, event); }
@@ -544,9 +563,10 @@ export function createMachine(state, {now = Date.now, replySuggestionsEnabled = 
     return { ok: true, terminal: TERMINAL.has(job.status) };
   }
 
-  function leaseNext() {
+  function leaseNext(chatDestinations = false) {
+    state.deviceChatDestinations = chatDestinations;
     const active = state.jobs.find(job => job.status === 'leased');
-    const job = active ? null : state.jobs.find(job => job.status === 'queued');
+    const job = active ? null : state.jobs.find(job => job.status === 'queued' && (!job.request.chat_mode || chatDestinations));
     if (job) { job.status = 'leased'; job.leaseUntil = now() + LEASE_MS; }
     return job;
   }
@@ -609,12 +629,23 @@ export function createMachine(state, {now = Date.now, replySuggestionsEnabled = 
     return setSpaces(spaces);
   }
   function setProfile(profile) { state.profile = profile; if (profile.avatar_file && profile.avatar) state.files[profile.avatar_file] = profile.avatar; trimMessages(); return {ok:true}; }
+  function setChatDestination(value) {
+    if (!object(value) || !['default', 'main', 'side'].includes(value.mode)
+      || (value.mode === 'side' && (typeof value.session_id !== 'string' || !/^[A-Za-z0-9-]{1,80}$/.test(value.session_id)))) {
+      fail(400, 'invalid_chat_destination');
+    }
+    if (value.mode !== 'default' && !state.deviceChatDestinations) fail(409, 'atom_chat_destination_unsupported');
+    state.chatDestination = value.mode === 'side' ? { mode: 'side', session_id: value.session_id } : { mode: value.mode };
+    return state.chatDestination;
+  }
   function snapshot(imagesEnabled, sonioxConfigured = false) {
     const job = state.jobs.at(-1);
     const source = replySuggestionsEnabled && job?.replySuggestions && finalSuggestionSource(job);
     const messages = source ? state.messages.map(message => message === source ? { ...message, reply_suggestions: job.replySuggestions } : message) : state.messages;
     return { messages, spaces: state.spaces, ...(state.profile === undefined ? {} : {profile:state.profile}),
-      device:{connected:Boolean(state.deviceSeen) && now()-state.deviceSeen<45000,last_seen:state.deviceSeen?Math.floor(state.deviceSeen/1000):undefined},
+      chat_destination: state.chatDestination ?? { mode: 'default' },
+      device:{connected:Boolean(state.deviceSeen) && now()-state.deviceSeen<45000,last_seen:state.deviceSeen?Math.floor(state.deviceSeen/1000):undefined,
+        ...(state.deviceChatDestinations === true && { chat_destinations: true })},
       capabilities:{audio:true,images:imagesEnabled,spaces:true,soniox:Boolean(sonioxConfigured),reply_suggestions:replySuggestionsEnabled} };
   }
   function useSoniox() {
@@ -624,5 +655,5 @@ export function createMachine(state, {now = Date.now, replySuggestionsEnabled = 
     state.sonioxCalls.push(time);
   }
   function serialize() { state.streams = Object.fromEntries([...streamBuffers].map(([id,bytes])=>[id,encodeBase64(bytes)])); state.pending=Object.fromEntries(beforeAck); return state; }
-  return {state,sweep,addRequest,handleDeviceEvent,leaseNext,takeRequest,readChatLocation,readChatContext,publishMessage,publishReplySuggestions,setSpaces,upsertSpace,setProfile,snapshot,useSoniox,serialize};
+  return {state,sweep,addRequest,handleDeviceEvent,leaseNext,takeRequest,readChatLocation,readChatContext,publishMessage,publishReplySuggestions,setSpaces,upsertSpace,setProfile,setChatDestination,snapshot,useSoniox,serialize};
 }

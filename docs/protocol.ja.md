@@ -331,6 +331,7 @@ secret GistはURLを知る人が閲覧できる非公開一覧であり、内容
 | スマートフォン用 | `GET /v1/files/:name` | 添付JSON |
 | スマートフォン用 | `POST /v1/soniox-token` | Soniox一時キー |
 | スマートフォン用 | `GET /v1/voice/live`（WebSocketアップグレード） | 任意の中継側リアルタイム文字起こし |
+| スマートフォン用 | `PUT /v1/chat/destination` | 対応する中継構成で使う Muse のチャット先を保存し、適用値を返す |
 | Muse用 | `POST /v1/messages` | テキスト・画像の出力 |
 | Muse用 | `GET /v1/spaces` | 現在のエクスポート `{spaces:[...]}`。チャットは含まない |
 | Muse用 | `PUT /v1/spaces/:id` | 本文の `id` がURLと一致する1件を追加・置換。他のスペースは保持 |
@@ -409,7 +410,11 @@ Muse が初回の外部送信を承認待ちにした場合は、送信先と対
 {"job":{"id":"r_53bde8af","kind":"chat","created_at":1794880000,"session_id":"6f1c2d4e-0b7a-4c3e-9f5d-2a8b1e0c7d93","request_bytes":118,"lease_seconds":180}}
 ```
 
-`session_id` はリレー状態に保存した専用会話のUUIDで、依頼をまたいで維持します。スマートフォンの設定や再ビルドは不要です。`/request` は `Content-Length` 付き。ATOMは本文を小さく分け、公式SDKの `/chat/stream` へ送ります。
+初期状態では `session_id` に中継専用の会話 UUID を使います。対応する構成では、スマホの「設定 → Muse のチャット先」で宛先を選び、「チャット先を適用」を押します。設定は中継に保存され、次に受理されるチャットから適用します。すでに受理した依頼とその再送は元の宛先を使い、返信候補は元の回答の宛先を使います。スペースの操作は中継専用チャットを使います。
+
+`PUT /v1/chat/destination` の本文は `{"mode":"default"}`、`{"mode":"main"}`、または `{"mode":"side","session_id":"…"}` です。指定 ID には半角英数字とハイフンを1〜80文字使えます。未使用の ID は初回送信時に新規チャットを作ります。`GET /v1/snapshot` は `chat_destination` で現在値、`device.chat_destinations` で切り替え可否を返します。参考中継では、後述のヘッダーを付けてポーリングする対応ファームウェアまたはアダプターが必要です。AtomS3 / AtomS3 Lite 向けの参考ファームウェアは 0.1.9 から対応します。
+
+`/request` は `Content-Length` 付き。ATOMは本文を小さく分け、公式SDKの `/chat/stream` へ送ります。
 
 ```json
 {"message":"今日の予定を教えて","output_modality":"text","session_id":"6f1c2d4e-0b7a-4c3e-9f5d-2a8b1e0c7d93"}
@@ -428,6 +433,8 @@ Muse が初回の外部送信を承認待ちにした場合は、送信先と対
 ```
 
 ATOMはまず `POST /chat/subscribe` に同じ `{"session_id":"…"}` を渡します。200なら購読を維持してから送信し、ACK前の候補を限定数保持します。初回404なら送信で会話を作成し、ACKの確認後に購読を開き直します。購読が自分の発言履歴を必ず再送するとは仮定しません。すべてのdeviceイベントの外側にも同じ `session_id` が必要です。
+
+対応機器は `GET /device/jobs` に `X-Muse-Chat-Destinations: 1` を付けます。明示した宛先のジョブは対応機器にだけ渡し、`chat_mode` は `main` または `side` です。`main` ではジョブと device イベントの `session_id` は `null`、`/chat/subscribe` の本文は `{}`、`/chat/stream` の本文では `session_id` を省略します。メインと指定サイドチャットでは ACK のメッセージ ID に紐づく返信と、その返信の続きだけを転送します。
 
 イベント送信例:
 

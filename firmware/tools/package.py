@@ -7,6 +7,8 @@ from pathlib import Path
 import re
 import zipfile
 
+from prepare_sdk import SDK_COMMIT
+
 
 def license_files(build, description):
     """Read notices from this build's pinned sources, excluding unlinked tools."""
@@ -116,11 +118,13 @@ def main():
         archive.writestr("SHA256SUMS", "\n".join(hashes) + "\n")
         archive.writestr("LICENSES/README.txt",
             "Original Muse Relay code is MIT licensed; see muse-relay.txt.\n"
-            "Muse Gadget SDK c3d58c66a02bfea44847e0345714507166656bed is Apache-2.0.\n"
+            f"Muse Gadget SDK {SDK_COMMIT} is Apache-2.0.\n"
             "Muse Relay adds a serial hook in sdk_token_console.c, a compact headless buffer profile\n"
             "in noise_control.cpp, and a relay worker. link_probe.c exposes the SDK's existing\n"
             "internet reachability check to the relay status LED.\n"
             "validate_config.cmake allows the same bounded TCP windows on the headless profile.\n"
+            "app.c requires a successful relay poll as well as Muse connectivity to confirm OTA.\n"
+            "HACL* Curve25519: Copyright (c) INRIA and Microsoft Corporation. Apache-2.0.\n"
             "chat_filter.c/h adapt the SDK's incremental chat parser under Apache-2.0;\n"
             "see muse-relay-NOTICE.md for attribution and changes.\n"
             "Source: https://github.com/facebookincubator/muse-gadget-sdk\n"
@@ -131,7 +135,7 @@ def main():
             "GCC runtime files carry the GCC Runtime Library Exception in COPYING.RUNTIME.\n")
         archive.writestr("README.txt",
             f"Muse Relay {version} / {model} (ESP32-S3, 8 MB flash, no PSRAM)\n"
-            "Built with Muse Gadget SDK c3d58c66a02bfea44847e0345714507166656bed and ESP-IDF 6.0.3.\n"
+            f"Built with Muse Gadget SDK {SDK_COMMIT} and ESP-IDF 6.0.3.\n"
             "No user credentials are embedded. Configure SDK/relay tokens over USB on initial setup.\n"
             "This build uses the SDK's public development signing key. Secure Boot is disabled.\n"
             "For a first installation, back up the device before writing the full layout.\n"

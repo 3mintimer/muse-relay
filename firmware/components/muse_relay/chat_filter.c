@@ -450,7 +450,7 @@ static chat_parser_t s_parser;
 static chat_row_t s_row;
 static relay_chat_event_t s_user, s_reply;
 static bool s_have_user, s_have_reply, s_after_note, s_completed;
-static bool s_collect, s_acknowledged, s_rejected_overflow;
+static bool s_collect, s_acknowledged, s_rejected_overflow, s_shared;
 static char s_session[RELAY_CHAT_ID_BYTES + 1];
 static char s_message[RELAY_CHAT_ID_BYTES + 1], s_parent[RELAY_CHAT_ID_BYTES + 1];
 static char s_reply_id[RELAY_CHAT_ID_BYTES + 1];
@@ -492,7 +492,7 @@ static void copy_row(relay_chat_event_t *out, const chat_row_t *row)
     strcpy(out->event, row->event);
     strcpy(out->id, row->id);
     strcpy(out->parent, row->parent);
-    strcpy(out->session, s_session);
+    strcpy(out->session, row->session[0] ? row->session : row->outer_session[0] ? row->outer_session : s_session);
     out->text_len = row->text_len;
     memcpy(out->text, row->text, row->text_len + 1);
 }
@@ -502,8 +502,9 @@ static void take_row(void *unused, const chat_row_t *row)
     (void)unused;
     if (!s_collect || s_error || (s_completed && s_acknowledged)
         || row->metadata_cut || strcmp(row->type, "event") || !row->id[0]) return;
-    if ((row->session[0] && strcmp(row->session, s_session))
-        || (row->outer_session[0] && strcmp(row->outer_session, s_session))) return;
+    if (row->session[0] && row->outer_session[0] && strcmp(row->session, row->outer_session)) return;
+    const char *session = row->session[0] ? row->session : row->outer_session;
+    if (s_session[0] && session[0] && strcmp(session, s_session)) return;
     bool user = !strcmp(row->event, "message.user");
     bool full = !strcmp(row->event, "message.assistant");
     bool start = !strcmp(row->event, "delta.message_start");
@@ -518,6 +519,7 @@ static void take_row(void *unused, const chat_row_t *row)
             // bounded reply candidate. The ACK will prove or discard both.
             copy_row(&s_user, row);
             s_have_user = true;
+            if (s_shared) return;
             s_have_reply = s_completed = false;
             s_reply_id[0] = 0;
             strcpy(s_provisional_user, row->id);
@@ -537,12 +539,19 @@ static void take_row(void *unused, const chat_row_t *row)
     }
     bool parent_matches = own_id(row->parent);
     if (s_acknowledged) {
-        if (row->parent[0] && !parent_matches) { reject_id(row->id); return; }
+        if (row->parent[0] && !parent_matches && (!s_shared || strcmp(row->id, row->parent))) { reject_id(row->id); return; }
         if (rejected(row->id) || (!parent_matches
-            && !(s_after_note && !s_rejected_overflow) && strcmp(row->id, s_reply_id))) return;
+            && !(!s_shared && s_after_note && !s_rejected_overflow) && strcmp(row->id, s_reply_id))) return;
     } else {
-        if (!s_provisional_user[0] && !row->parent[0]) return;
-        if (row->parent[0] && s_provisional_user[0] && strcmp(row->parent, s_provisional_user)) return;
+        if (s_shared) {
+            if ((!row->parent[0] || !strcmp(row->id, row->parent)) && strcmp(row->id, s_reply_id)) return;
+            if (s_have_reply && !strcmp(row->id, s_reply_id)
+                && ((session[0] && s_reply.session[0] && strcmp(session, s_reply.session))
+                    || (row->parent[0] && strcmp(row->id, row->parent) && strcmp(row->parent, s_reply.parent)))) return;
+        } else {
+            if (!s_provisional_user[0] && !row->parent[0]) return;
+            if (row->parent[0] && s_provisional_user[0] && strcmp(row->parent, s_provisional_user)) return;
+        }
         if (s_reply_id[0] && strcmp(s_reply_id, row->id)) {
             // A provisional earlier reply must not make a later own turn fail.
             s_have_reply = s_completed = false;
@@ -578,12 +587,20 @@ static void take_row(void *unused, const chat_row_t *row)
             strcpy(s_reply.event, "delta.text_append");
             memcpy(s_reply.text + s_reply.text_len, row->text, row->text_len + 1);
             s_reply.text_len += row->text_len;
-            if (row->parent[0]) strcpy(s_reply.parent, row->parent);
+            if (row->parent[0] && (!s_shared || strcmp(row->id, row->parent))) strcpy(s_reply.parent, row->parent);
+            if (session[0]) strcpy(s_reply.session, session);
         }
         return;
     }
     if (full || (done && row->text_len)) {
+        char parent[RELAY_CHAT_ID_BYTES + 1] = "", previous_session[RELAY_CHAT_ID_BYTES + 1] = "";
+        if (s_shared && s_have_reply && !strcmp(row->id, s_reply.id)) {
+            strcpy(parent, s_reply.parent);
+            strcpy(previous_session, s_reply.session);
+        }
         copy_row(&s_reply, row); // A complete row replaces its earlier deltas.
+        if (parent[0] && (!row->parent[0] || !strcmp(row->id, row->parent))) strcpy(s_reply.parent, parent);
+        if (previous_session[0] && !s_reply.session[0]) strcpy(s_reply.session, previous_session);
         s_reply_bytes = row->text_len;
         s_have_reply = true;
     } else if (done) {
@@ -593,7 +610,7 @@ static void take_row(void *unused, const chat_row_t *row)
     s_completed = full || done;
 }
 
-void relay_chat_begin(const char *session)
+void relay_chat_begin(const char *session, bool shared)
 {
     memset(&s_user, 0, sizeof(s_user));
     memset(&s_reply, 0, sizeof(s_reply));
@@ -605,6 +622,7 @@ void relay_chat_begin(const char *session)
     s_rejected_count = s_reply_bytes = 0;
     s_row_seq = s_live_seq = 0;
     s_error = s_provisional_error = NULL;
+    s_shared = shared;
     strcpy(s_session, session);
     chat_parser_init(&s_parser, true, &s_row, take_row, NULL);
 }
@@ -616,21 +634,24 @@ void relay_chat_start_send(void)
     s_collect = true;
 }
 
-void relay_chat_bind(const char *message, const char *parent, bool fresh)
+void relay_chat_bind(const char *message, const char *parent, bool fresh, const char *main_session)
 {
     strcpy(s_message, message);
     strcpy(s_parent, parent);
     s_acknowledged = true;
-    bool own_user = s_have_user && own_id(s_user.id);
-    s_after_note = fresh || own_user;
+    if (main_session) strcpy(s_session, main_session);
+    bool own_user = s_have_user && own_id(s_user.id)
+        && (!s_session[0] || !s_user.session[0] || !strcmp(s_session, s_user.session));
+    s_after_note = !s_shared && (fresh || own_user);
     if (!own_user) { s_have_user = false; s_row_seq = 0; }
-    bool own_reply = s_have_reply && (own_id(s_reply.parent) || own_id(s_provisional_user));
+    bool own_reply = s_have_reply && (own_id(s_reply.parent) || (!s_shared && own_id(s_provisional_user)))
+        && (!s_session[0] || !s_reply.session[0] || !strcmp(s_session, s_reply.session));
     if (!own_reply) {
         s_have_reply = s_completed = false;
         s_reply_id[0] = 0;
         s_live_seq = s_reply_bytes = 0;
     }
-    if ((own_user || own_reply) && s_provisional_error) s_error = s_provisional_error;
+    if ((own_reply || (!s_shared && own_user)) && s_provisional_error) s_error = s_provisional_error;
 }
 
 void relay_chat_feed(const uint8_t *data, size_t len)

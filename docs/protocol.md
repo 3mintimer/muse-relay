@@ -331,6 +331,7 @@ The phone and the SDK device connect to the same HTTPS relay. The device retriev
 | Phone | `GET /v1/files/:name` | Attachment JSON |
 | Phone | `POST /v1/soniox-token` | Soniox temporary key |
 | Phone | `GET /v1/voice/live` (WebSocket upgrade) | Optional live relay transcription |
+| Phone | `PUT /v1/chat/destination` | Save and return the Muse chat destination on compatible setups |
 | Muse | `POST /v1/messages` | Text/image output |
 | Muse | `GET /v1/spaces` | Current `{spaces:[...]}` exports, without chat |
 | Muse | `PUT /v1/spaces/:id` | Add/replace one Space whose body ID matches the URL; preserve others |
@@ -409,7 +410,11 @@ A public assistant-image payload format has not been verified in the pinned SDK 
 {"job":{"id":"r_53bde8af","kind":"chat","created_at":1794880000,"session_id":"6f1c2d4e-0b7a-4c3e-9f5d-2a8b1e0c7d93","request_bytes":118,"lease_seconds":180}}
 ```
 
-`session_id` is a dedicated conversation UUID stored in relay state and reused across requests. No phone configuration or rebuild is required. `/request` includes `Content-Length`; ATOM streams small chunks to the official `/chat/stream` endpoint.
+By default `session_id` is the relay's dedicated conversation UUID. On a compatible setup, open **Settings → Muse chat destination** on the phone, choose a destination, and tap **Apply chat destination**. The relay saves the setting and applies it to newly accepted chats. Accepted requests and their retries keep their original destination. A suggested reply goes to the same chat as its answer, and Space actions use the dedicated relay chat.
+
+`PUT /v1/chat/destination` accepts `{"mode":"default"}`, `{"mode":"main"}`, or `{"mode":"side","session_id":"…"}`. A side chat ID is 1–80 ASCII letters, digits, or hyphens. An unused ID creates a chat on the first send. `GET /v1/snapshot` reports the current `chat_destination` and switching support in `device.chat_destinations`. The reference relay needs compatible firmware or an adapter that polls with the header below. The AtomS3 and AtomS3 Lite reference firmware supports switching from 0.1.9.
+
+`/request` includes `Content-Length`. ATOM streams small chunks to the official `/chat/stream` endpoint.
 
 ```json
 {"message":"What is on my schedule today?","output_modality":"text","session_id":"6f1c2d4e-0b7a-4c3e-9f5d-2a8b1e0c7d93"}
@@ -428,6 +433,8 @@ SDK body with audio:
 ```
 
 ATOM first calls `POST /chat/subscribe` with the same `{"session_id":"…"}`. On 200, it maintains the subscription before sending and retains a bounded set of pre-ACK candidates. On an initial 404, sending creates the conversation; after validating the ACK, it subscribes again. Do not assume subscription always replays the user's message history. Every device-event envelope must include the same `session_id`.
+
+Compatible devices send `X-Muse-Chat-Destinations: 1` on `GET /device/jobs`. Jobs with an explicit destination go only to compatible devices and carry `chat_mode: "main"` or `"side"`. For `main`, the job and device events use `session_id: null`, `/chat/subscribe` uses `{}`, and `/chat/stream` omits `session_id`. Both the main chat and a specified side chat forward replies linked to an acknowledged message ID and subsequent updates to those replies.
 
 Example event:
 

@@ -1,5 +1,5 @@
 import {
-  MAX_BODY, LEASE_MS, HttpError, fail, equal, validateConfig, validateRequest, isOriginAllowed,
+  MAX_BODY, HttpError, fail, equal, validateConfig, validateRequest, isOriginAllowed, deviceJob,
   validatePublishedMessage, validateProfile, spaceExportRoute, validateSpaceWrite, exportSpaces, prepareMuseRequest, buildMuseRequest, fingerprint,
   replySuggestionsRequestId, authenticateReplySuggestionsWriter,
   createMachine, byteLength,
@@ -178,7 +178,8 @@ export function createWorker({ now = Date.now, fetchImpl = (...args) => globalTh
             ...headers, 'Server-Timing': `relay-quota;dur=${admitted - started}, soniox-issuer;dur=${Date.now() - admitted}`,
           });
         }
-        const body = ['POST', 'PUT'].includes(request.method) ? await readJson(request, suggestionsId ? 4096 : MAX_BODY) : undefined;
+        const setDestination = request.method === 'PUT' && path === '/v1/chat/destination';
+        const body = ['POST', 'PUT'].includes(request.method) ? await readJson(request, suggestionsId || setDestination ? 4096 : MAX_BODY) : undefined;
         let status = 200, result, wroteMedia = false;
         if (request.method === 'POST' && path === '/v1/requests') {
           const validated = validateRequest(body, config.imagesEnabled);
@@ -192,7 +193,8 @@ export function createWorker({ now = Date.now, fetchImpl = (...args) => globalTh
         } else if (request.method === 'GET' && path === '/v1/snapshot') {
           result = publicSnapshot(await mutate(machine => machine.snapshot(config.imagesEnabled, Boolean(config.sonioxApiKey))));
           if (liveVoice) result.capabilities.live_transcription = true;
-        } else if (suggestionsId) result = await mutate(machine => machine.publishReplySuggestions(suggestionsId, body));
+        } else if (setDestination) result = await mutate(machine => machine.setChatDestination(body));
+        else if (suggestionsId) result = await mutate(machine => machine.publishReplySuggestions(suggestionsId, body));
         else if (request.method === 'GET' && path.startsWith('/v1/files/')) {
           let name;
           try { name = decodeURIComponent(path.slice('/v1/files/'.length)); } catch { fail(400, 'invalid_filename'); }
@@ -220,9 +222,9 @@ export function createWorker({ now = Date.now, fetchImpl = (...args) => globalTh
           }
           result = await mutate(machine => machine.setProfile(structuredClone(profile)));
         } else if (request.method === 'GET' && path === '/device/jobs') result = await mutate(machine => {
-          const job = machine.leaseNext();
+          const job = machine.leaseNext(request.headers.get('x-muse-chat-destinations') === '1');
           if (!job) return { job: null, ...offerFirmware(firmware, request.headers.get('x-muse-target'), request.headers.get('x-muse-version')) };
-          return { job: { id: job.request.id, kind: job.request.kind, created_at: job.request.created_at, session_id: job.request.session_id, request_bytes: job.requestBytes, lease_seconds: LEASE_MS / 1000 } };
+          return { job: deviceJob(job) };
         });
         else if (request.method === 'GET' && /^\/device\/jobs\/[A-Za-z0-9_-]+\/request$/.test(path)) {
           const value = await mutate(machine => machine.takeRequest(path.split('/')[3]));
