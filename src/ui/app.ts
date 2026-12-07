@@ -12,6 +12,7 @@ import { spaceSamples, sampleControls, samplePreview, type SpaceSample } from '.
 import '../../guide/web/space-samples.css';
 import { sliderValue } from '../../protocol/space-controls.mjs';
 import { directWidget } from '../core/widget';
+import { releaseUpdate, releaseUpdateRequest } from './release-update';
 
 type View = 'chat' | 'spaces' | 'settings' | 'shortcuts';
 type FeedbackLocation = 'page' | 'connection' | 'save' | 'prompts' | 'voice' | 'avatar' | 'destination' | 'widget';
@@ -19,6 +20,7 @@ type SpaceAddPage = 'choose' | 'samples' | 'create' | 'prompt' | 'receive' | 're
 type SpaceExample = SpaceSample['id'];
 
 const guideUrl = 'https://muse-relay-guide.spicy-cup-4319.chatgpt.site/';
+const updateReadKey = 'muse-relay-read-update';
 type GuideSection = 'setup' | 'connection' | 'voice' | 'relay' | 'feedback';
 function guideLink(label: string, section: GuideSection) {
   return externalLink(label, guideUrl + '#' + section);
@@ -32,6 +34,11 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
   let wizard = !draft.configured;
   let step = 0;
   let view: View = 'chat';
+  let updatesOpen = false;
+  let updatesRead = false;
+  let previousScroll = 0;
+  let updateCopy: 'copied' | 'select' | undefined;
+  try { updatesRead = localStorage.getItem(updateReadKey) === releaseUpdate.to; } catch { /* Storage is optional. */ }
   let composer = '';
   let attachment: Attachment | undefined;
   let activeSpace = '';
@@ -213,7 +220,58 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
     input.addEventListener('change', () => action(input.checked)); row.append(input); return row;
   }
   function header() {
-    return el('header', 'app-header', el('h1', '', 'Muse Relay'), !wizard && (view === 'shortcuts' ? promptsDirty() : settingsDirty()) ? el('span', 'muted', t('未保存の変更', 'Unsaved changes')) : null);
+    const updates = focusKey(button(updatesOpen ? t('戻る', 'Back') : updatesRead ? t('お知らせ', 'Updates') : t('新着のお知らせ', 'New update'), () => {
+      updatesOpen = !updatesOpen;
+      if (updatesOpen) {
+        previousScroll = scrollArea.scrollTop;
+        updateCopy = undefined;
+        updatesRead = true;
+        try { localStorage.setItem(updateReadKey, releaseUpdate.to); } catch { /* Storage is optional. */ }
+      }
+      render();
+      if (!updatesOpen) scrollArea.scrollTop = previousScroll;
+      root.querySelector<HTMLElement>(updatesOpen ? '#updates-title' : '[data-focus="updates-toggle"]')?.focus({ preventScroll: true });
+    }, { secondary: true, highlighted: !updatesRead, className: 'small-button' }), 'updates-toggle');
+    return el('header', 'app-header', el('h1', '', 'Muse Relay'), !updatesOpen && !wizard && (view === 'shortcuts' ? promptsDirty() : settingsDirty()) ? el('span', 'muted', t('未保存の変更', 'Unsaved changes')) : null, updates);
+  }
+  function updatesContent() {
+    const { from, to } = releaseUpdate;
+    const request = releaseUpdateRequest(resolveLocale(draft.language) === 'ja');
+    const title = el('h2', 'page-title', t('お知らせ', 'Updates')); title.id = 'updates-title'; title.tabIndex = -1;
+    const configured = !wizard && controller.state.settings.configured;
+    const draftOccupied = Boolean(composer || attachment);
+    const preview = el('p', 'message-body update-request', request); preview.id = 'update-request';
+    const copyStatus = small(updateCopy === 'copied' ? t('コピーしました。Muse とのチャットに貼り付けてください。', 'Copied. Paste it into your Muse chat.')
+      : updateCopy === 'select' ? t('依頼文を選択してコピーしてください。', 'Select the request text to copy it.') : '');
+    copyStatus.setAttribute('role', 'status');
+    const copy = focusKey(button(t('依頼文をコピー', 'Copy request'), () => {
+      void (async () => {
+        try { await navigator.clipboard.writeText(request); updateCopy = 'copied'; }
+        catch { updateCopy = 'select'; }
+        render();
+        if (updateCopy === 'select' && updatesOpen) {
+          const text = root.querySelector('#update-request');
+          if (text) document.getSelection()?.selectAllChildren(text);
+        }
+      })();
+    }, { secondary: true, icon: 'copy' }), 'copy-update-request');
+    const add = button(t('チャットの下書きへ', 'Add to chat draft'), () => {
+      if (!addToChatDraft(request)) return;
+      updatesOpen = false;
+      render();
+      root.querySelector<HTMLElement>('[data-focus="composer"]')?.scrollIntoView({ block: 'nearest' });
+    }, { icon: 'chat', disabled: !configured || draftOccupied || !editable() || controller.state.recording });
+    return el('main', 'page updates-content', title,
+      el('h3', 'update-version', t('Muse Relay {from} から {to} へ', 'Muse Relay {from} to {to}', { from, to })),
+      el('ul', 'update-changes',
+        el('li', '', t('通信が途切れた後の返信取得、G2の録音設定、スペース表示が改善されました。', 'The app improves chat recovery, G2 recording settings, and Space display.')),
+        el('li', '', t('チャット先の切り替え、Gadgetのチャット付随情報の分離、ダッシュボードのウィジェットには、使う機能と接続方式に応じた準備が必要です。', 'Chat destination switching, separate Gadget chat context, and Dashboard widgets may need setup for your connection.'))),
+      el('section', 'even-card form-card', el('h3', 'update-version', t('Museへの更新依頼', 'Update request for Muse')),
+        el('p', 'message-body', t('今のMuseとのチャットに依頼文を送り、使っている構成の確認と必要な更新を頼めます。', 'Send this request in your Muse chat to check your setup and apply the updates it needs.')),
+        el('div', 'update-actions', add, copy),
+        !configured ? small(t('接続設定の前は、依頼文をコピーして普段のMuseとのチャットに貼り付けられます。', 'Before setup, copy the request to your usual Muse chat.'))
+          : draftOccupied ? small(t('書きかけの下書きがあります。下書きを空にするか、依頼文をコピーしてください。', 'You have an unsent draft. Clear it first or copy this request.')) : null,
+        copyStatus, preview));
   }
   function relayName(mode: Settings['relay']) {
     if (mode === 'gist') return 'GitHub Gist';
@@ -1302,9 +1360,9 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
     const nav = el('nav', 'even-bottom-bar app-nav'); nav.setAttribute('aria-label', t('アプリメニュー', 'App navigation'));
     for (const [name, label, nameIcon] of [['chat', t('チャット', 'Chat'), 'chat'], ['spaces', t('スペース', 'Spaces'), 'spaces'], ['shortcuts', t('ショートカット','Shortcuts'),'shortcuts'], ['settings', t('設定', 'Settings'), 'settings']] as const) {
       const b = button(label, () => {
-        view = name; uiError = ''; uiNotice = ''; render(); scrollArea.scrollTop = 0;
-      }, { secondary: true, icon: nameIcon, className: `nav-button ${name === view ? 'is-current' : ''}` });
-      if (name === view) b.setAttribute('aria-current', 'page'); nav.append(b);
+        updatesOpen = false; view = name; uiError = ''; uiNotice = ''; render(); scrollArea.scrollTop = 0;
+      }, { secondary: true, icon: nameIcon, className: `nav-button ${!updatesOpen && name === view ? 'is-current' : ''}` });
+      if (!updatesOpen && name === view) b.setAttribute('aria-current', 'page'); nav.append(b);
     }
     return nav;
   }
@@ -1430,7 +1488,7 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
     deferredRender = false;
     theme();
     const focused = document.activeElement as HTMLElement | null;
-    const pageKey = wizard ? 'setup-' + step : view === 'spaces' ? JSON.stringify([view, spaceAddPage, activeSpace]) : view;
+    const pageKey = updatesOpen ? 'updates' : wizard ? 'setup-' + step : view === 'spaces' ? JSON.stringify([view, spaceAddPage, activeSpace]) : view;
     const samePage = pageKey === renderedPage;
     renderedPage = pageKey;
     const focus = samePage ? focused?.dataset.focus : undefined;
@@ -1443,7 +1501,10 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
       ? t('Even側の設定を読み込めませんでした。この端末のバックアップを表示しています。', 'Could not load settings from Even. Showing this device’s backup.')
       : t('設定を読み込めませんでした。保存済みの接続情報は変更していません。', 'Could not load settings. Stored connection details have not been changed.')),
       button(t('設定を再読み込み', 'Reload settings'), () => { void run(() => controller.reloadSettings()); }, { secondary: true, icon: 'refresh', disabled: !editable() })));
-    if (controller.state.persistence === 'loading') {
+    if (updatesOpen) {
+      content.append(updatesContent());
+      if (!wizard) nav = navigation();
+    } else if (controller.state.persistence === 'loading') {
       const loading = el('p', 'feedback', t('設定を読み込み中…', 'Loading settings…')); loading.setAttribute('role', 'status');
       content.append(el('main', 'page', loading));
     } else if (wizard) content.append(wizardContent());
@@ -1463,7 +1524,7 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
     if (!preserved) scrollArea.replaceChildren(content);
     shell.querySelector('nav')?.remove();
     shell.querySelector('.settings-save')?.remove();
-    if (nav && view === 'settings') shell.append(settingsSaveBar());
+    if (nav && !updatesOpen && view === 'settings') shell.append(settingsSaveBar());
     if (nav) shell.append(nav);
     oldDialog?.remove();
     if (dialog) { shell.append(dialog); dialog.showModal(); }

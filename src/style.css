@@ -23,8 +23,9 @@ button { -webkit-user-select: none; user-select: none; }
 .even-button .icon { width: 20px; height: 20px; flex-basis: 20px; }
 .app-shell { height: 100%; display: flex; flex-direction: column; max-width: 700px; margin: 0 auto; background: var(--even-bg); }
 .app-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; }
-.app-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); }
-.app-header h1 { margin: 0; font-size: 19px; font-weight: 500; line-height: 1.4; }
+.app-header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 16px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); }
+.app-header h1 { margin: 0 auto 0 0; font-size: 19px; font-weight: 500; line-height: 1.4; }
+.app-header > .even-button { margin-left: auto; }
 .page { min-width: 0; padding: 12px max(12px, env(safe-area-inset-right, 0px)) 24px max(12px, env(safe-area-inset-left, 0px)); }
 .page-title { font-size: 19px; font-weight: 500; margin: 0 0 16px; line-height: 1.5; }
 .page-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
@@ -39,6 +40,13 @@ h3 { font-size: 16px; font-weight: 500; line-height: 1.5; }
 .quiet-button { background: transparent !important; }
 .even-button:disabled { opacity: 1; }
 .form-card { padding: 16px; }
+.update-version { margin: 0; }
+.update-changes { margin: 8px 0 20px; padding-inline-start: 1.25em; line-height: 1.55; }
+.update-changes > li + li { margin-top: 6px; }
+.update-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.update-actions > button { flex: 1 1 auto; }
+.update-request { font-size: 14px; -webkit-user-select: text; user-select: text; }
+.updates-content .even-help:empty { margin: 0; }
 .connection-heading { display: flex; align-items: center; gap: 8px; margin: 0 0 18px; }
 .connection-heading .icon { width: 20px; height: 20px; flex-basis: 20px; }
 .field { display: block; margin: 0 0 18px; }

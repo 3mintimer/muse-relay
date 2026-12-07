@@ -38,6 +38,8 @@ node scripts/record-release.mjs --channel beta --commit COMMIT_SHA --publish
 
 1行目は照合だけです。2行目は、Even Hub から取得した実物と CI の EHPK が一致した場合に GitHub Pre-release を作ります。`--commit` 省略時は公開 `beta` の先頭を使います。CI 成果物の保存期限が切れた場合は同じコミットの **Check** を再実行します。
 
+Muse や中継の使い方が変わる版では、[アプリ内のお知らせの依頼文](../src/ui/release-update.ts)と[画面の要約](../src/ui/app.ts)を見直します。途中の Beta を入れていない利用者に向けて、前回の一般公開版からの差分をまとめます。対象版は `app.json` から表示します。依頼文の仕様リンクは、対象ビルドと仕様が一致し、利用者が読める公開コミットに固定します。中継の設定前にコピーでき、設定後は通常のチャットとして送れることを確認します。
+
 ### 一般公開版を記録する
 
 Even Hub ポータルの **Public build** で **Published**、CLI で `public` の割り当てを確認します。Beta 終了後に CLI の状態が **Approved** と表示される場合は、一般向けカタログのパッケージ ID、公開チャンネル、版、サイズ、作成日時も照合します。

@@ -569,5 +569,17 @@
   "Chat switching requires firmware or an adapter that supports it.": "Zum Chatwechsel brauchst du kompatible Firmware oder einen Adapter mit dieser Funktion.",
   "Applying…": "Wird angewendet…",
   "Apply chat destination": "Chat-Ziel anwenden",
-  "Applies to the next chat you send.": "Gilt ab deiner nächsten Chatnachricht."
+  "Applies to the next chat you send.": "Gilt ab deiner nächsten Chatnachricht.",
+  "New update": "Neues Update",
+  "Updates": "Updates",
+  "Muse Relay {from} to {to}": "Muse Relay {from} auf {to}",
+  "The app improves chat recovery, G2 recording settings, and Space display.": "Die App verbessert die Wiederherstellung von Chats, die G2-Aufnahmeeinstellungen und die Anzeige von Spaces.",
+  "Chat destination switching, separate Gadget chat context, and Dashboard widgets may need setup for your connection.": "Der Wechsel des Chat-Ziels, der separate Gadget-Chatkontext und Dashboard-Widgets können eine Einrichtung für deine Verbindung erfordern.",
+  "Update request for Muse": "Update-Anfrage für Muse",
+  "Send this request in your Muse chat to check your setup and apply the updates it needs.": "Sende die Anfrage im Muse-Chat, damit Muse deine Einrichtung prüft und die nötigen Änderungen vornimmt.",
+  "Copy request": "Anfrage kopieren",
+  "Copied. Paste it into your Muse chat.": "Kopiert. Füge die Anfrage in deinen Muse-Chat ein.",
+  "Select the request text to copy it.": "Wähle den Anfragetext aus und kopiere ihn.",
+  "Before setup, copy the request to your usual Muse chat.": "Vor der Einrichtung kannst du die Anfrage in deinen üblichen Muse-Chat kopieren.",
+  "You have an unsent draft. Clear it first or copy this request.": "Du hast einen ungesendeten Entwurf. Leere ihn zuerst oder kopiere diese Anfrage."
 }

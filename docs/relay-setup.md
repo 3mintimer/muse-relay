@@ -28,6 +28,14 @@ In Beta 0.4.5, if words are missing, open **Settings → Voice & images → Micr
 
 A custom relay needs only its HTTPS base URL. Enter the phone token and hosting key if your server requires them. Allow the origin shown in the app and supply your own connection to Muse. [Minimal requests, acknowledgements and replies](protocol.md#custom-relay)
 
+<a id="update-from-the-app"></a>
+
+## Update an existing setup from Muse Relay
+
+In **Muse Relay 0.4.11 Beta** or later, open **Updates** at the top of the phone screen. Add the update request to your chat draft, or copy it into your usual Muse chat if the relay is unavailable. Review the request and send it. Tell Muse which additional features you want to use.
+
+Muse checks the active connection and reports what it changed, what it verified, and any steps that need your action. After the update, send a short message through Muse Relay and check that the corresponding reply arrives. Try the feature you asked Muse to set up. [Phone controls](ui.md#in-app-updates)
+
 ## Add a Dashboard widget in 0.4.9 Beta
 
 Set the source in **Settings → Dashboard widget**. Use your existing Gist or HTTPS relay, or enter a separate HTTPS URL. After Muse publishes a sample, sync it and add Muse Relay to the G2 Dashboard. [Setup and publishing format](widgets.md) · [Copy the setup request](https://muse-relay-guide.spicy-cup-4319.chatgpt.site/#widget)

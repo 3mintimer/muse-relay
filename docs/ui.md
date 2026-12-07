@@ -24,6 +24,12 @@ flowchart LR
 | Settings → G2 display | Auto-hide duration, return to chat after sending, wake-control practice |
 | Settings → Avatar & animation | Home and reply-wait displays, artwork status and import |
 
+## In-app updates
+
+Starting with **0.4.11 Beta**, open **New update** at the top of the phone screen. It becomes **Updates** after you open it and remains available from setup. The notice lists changes since the previous public release and shows an update request for Muse.
+
+Select **Add to chat draft**, review or edit the request, then tap **Send**. Finish any unsent draft first. **Copy request** also works before setting up a relay, so you can paste it into your usual Muse chat. The request asks Muse to check the current setup, update features you already use as needed, and report what it verified and what you still need to do. [Relay upgrade steps](relay-setup.md#update-from-the-app)
+
 ## Settings and help
 
 The first group, **Voice & images**, shows the current microphone and G2 recording target. Open **Connection** for receive intervals or **Theme & language** for appearance and language preferences. **Save settings** stays above the navigation bar while you scroll.

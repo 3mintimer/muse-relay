@@ -48,6 +48,8 @@ npx --no-install evenhub upload artifacts/muse-relay-X.Y.Z.ehpk --package-id com
 npx --no-install evenhub promote X.Y.Z --to beta --package-id com.threemintimer.muserelay
 ```
 
+When a release changes how Muse or a relay works, review the in-app notice in [`src/ui/release-update.ts`](../src/ui/release-update.ts) and its summary in [`src/ui/app.ts`](../src/ui/app.ts). Cover the changes since the last public release, even if testers have seen intermediate Betas. The target version comes from `app.json`. Link to publicly readable specifications at a commit that matches the candidate. Check that the request can be copied before connecting a relay and sent as a normal chat after setup.
+
 ### Record the release
 
 On a maintainer computer with Node.js, `npm ci`, a signed-in `gh`, and a signed-in Even Hub CLI, run:

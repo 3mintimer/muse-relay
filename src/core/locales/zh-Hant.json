@@ -569,5 +569,17 @@
   "Chat switching requires firmware or an adapter that supports it.": "切換聊天需要支援此功能的韌體或轉接程式。",
   "Applying…": "正在套用…",
   "Apply chat destination": "套用聊天目標",
-  "Applies to the next chat you send.": "從下一則傳送的訊息開始生效。"
+  "Applies to the next chat you send.": "從下一則傳送的訊息開始生效。",
+  "New update": "更新通知",
+  "Updates": "更新公告",
+  "Muse Relay {from} to {to}": "Muse Relay 從 {from} 更新到 {to}",
+  "The app improves chat recovery, G2 recording settings, and Space display.": "應用程式改善了聊天復原、G2 錄音設定和空間顯示。",
+  "Chat destination switching, separate Gadget chat context, and Dashboard widgets may need setup for your connection.": "切換聊天目標、分離 Gadget 聊天附加資訊及使用儀表板小工具，可能需要依連線方式完成設定。",
+  "Update request for Muse": "請 Muse 更新",
+  "Send this request in your Muse chat to check your setup and apply the updates it needs.": "在與 Muse 的聊天中傳送此請求，請它檢查目前設定並套用所需的更新。",
+  "Copy request": "複製請求",
+  "Copied. Paste it into your Muse chat.": "已複製。請貼到與 Muse 的聊天中。",
+  "Select the request text to copy it.": "請選取請求文字並複製。",
+  "Before setup, copy the request to your usual Muse chat.": "設定連線前，可將請求複製並貼到平時使用的 Muse 聊天中。",
+  "You have an unsent draft. Clear it first or copy this request.": "你有尚未送出的草稿。請先清空草稿，或複製此請求。"
 }

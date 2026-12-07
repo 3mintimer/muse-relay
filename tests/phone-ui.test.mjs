@@ -4,6 +4,7 @@ import test from 'node:test';
 import { createServer } from 'node:http';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
+import app from '../app.json' with { type: 'json' };
 
 async function openPhone(t, snapshot = { messages: [], spaces: [] }, settings = {}) {
   const server = await preview({ preview: { host: '127.0.0.1', port: 0, open: false } });
@@ -666,4 +667,68 @@ test('Space samples can be browsed offline and reused as an editable unsent requ
   assert.match(output,/meeting-point.png/);
   assert.ok(output.length < 6000);
   assert.deepEqual(posts, []);
+});
+
+test('the update notice can be read, copied and sent as a normal chat draft', { timeout: 45_000 }, async t => {
+  const snapshot = { messages: [], spaces: [] };
+  const { page, touch } = await openPhone(t, snapshot, { language: 'ja', theme: 'dark' });
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.setViewportSize({ width: 320, height: 610 });
+  const sent = [];
+  await page.route('**/v1/requests', async route => {
+    const request = route.request().postDataJSON();
+    sent.push(request);
+    snapshot.messages.push({ id: 'update-reply', from: 'Muse', type: 'text', text: '設定を確認しました。', ts: Date.now() / 1000, reply_to: request.id });
+    await route.fulfill({ json: {} });
+  });
+  const button = name => page.getByRole('button', { name, exact: true });
+  const draft = page.getByRole('textbox', { name: 'メッセージ', exact: true });
+  await draft.fill('書きかけ');
+  await button('新着のお知らせ').tap();
+  await page.getByRole('heading', { name: 'お知らせ' }).waitFor();
+  const add = button('チャットの下書きへ');
+  assert.ok(await add.isDisabled());
+  const preview = page.locator('#update-request');
+  const request = await preview.textContent();
+  await page.getByRole('heading', { name: `Muse Relay 0.4.1 から ${app.version} へ`, exact: true }).waitFor();
+  assert.ok(request.startsWith(`現在 Muse Relay ${app.version} を使っています。一般公開版 0.4.1`));
+  assert.match(request, /GET \/v1\/chat\/context/);
+  assert.match(request, /docs\/widgets\.ja\.md/);
+  const copy = button('依頼文をコピー');
+  const pane = page.locator('.app-scroll');
+  const bounds = await pane.boundingBox();
+  await drag(touch, { x: bounds.x + 6, y: bounds.y + bounds.height * 0.85 }, { x: bounds.x + 6, y: bounds.y + bounds.height * 0.2 });
+  await page.waitForFunction(() => document.querySelector('.app-scroll').scrollTop > 0);
+  assert.ok(await pane.evaluate(el => el.scrollWidth === el.clientWidth));
+  const point = await swipeToControl(touch, copy);
+  await page.touchscreen.tap(point.x, point.y);
+  await page.getByRole('status').filter({ hasText: 'コピーしました。' }).waitFor();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), request);
+  await button('戻る').tap();
+  assert.equal(await draft.inputValue(), '書きかけ');
+  await draft.fill('');
+  await button('お知らせ').tap();
+  await add.tap();
+  assert.equal(await draft.inputValue(), request);
+  assert.deepEqual(sent, []);
+  await draft.fill(`${request}\nウィジェットの確認をお願いします。`);
+  await button('送信').tap();
+  await page.getByText('設定を確認しました。', { exact: true }).waitFor();
+  assert.deepEqual(sent.map(({ kind, text }) => [kind, text]), [['chat', `${request}\nウィジェットの確認をお願いします。`]]);
+  await page.reload();
+  await button('お知らせ').waitFor();
+  assert.equal(await button('新着のお知らせ').count(), 0);
+});
+
+test('the update notice is available before setup when clipboard access is unavailable', async t => {
+  const { page } = await openPhone(t, undefined, { configured: false, language: 'de', theme: 'light' });
+  await page.setViewportSize({ width: 320, height: 600 });
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+  await page.getByRole('button', { name: 'Neues Update', exact: true }).tap();
+  await page.getByRole('heading', { name: 'Updates', exact: true }).waitFor();
+  assert.ok(await page.getByRole('button', { name: 'Zum Chatentwurf hinzufügen', exact: true }).isDisabled());
+  await page.getByRole('button', { name: 'Anfrage kopieren', exact: true }).tap();
+  await page.getByRole('status').filter({ hasText: 'Wähle den Anfragetext aus' }).waitFor();
+  assert.equal(await page.evaluate(() => document.getSelection().toString()), await page.locator('#update-request').textContent());
+  assert.ok(await page.locator('.app-scroll').evaluate(el => el.scrollWidth === el.clientWidth));
 });
