@@ -2,15 +2,15 @@
 
 English · [日本語](widgets.ja.md)
 
-Use Even Realities App 2.5.0 or later. Muse publishes one document to a source you control. The G2 Dashboard shows a Card and an Expanded view. Widget update alerts are available from Muse Relay 0.4.12 Beta.
+Use Even Realities App 2.5.0 or later. Muse publishes one document to a source you control. The G2 Dashboard shows a Card and an Expanded view. The following steps apply to Muse Relay 0.4.13 Beta.
 
 ## Connect a source
 
 | Source | What Muse updates | Setting in Muse Relay |
 | --- | --- | --- |
-| GitHub Gist | `muse-relay-widget.json` in your existing Gist, using its existing writer and preserving the other files | **Same source as chat** |
-| Reference HTTPS relay on Node, Docker, Cloudflare Workers, Pages or Sites | `PUT /v1/widget` using the relay’s `MUSE_TOKEN` | **Same source as chat** |
-| Your custom relay | The relay’s `GET /v1/widget` feed or a separate HTTPS JSON URL you agree on with Muse | **Same source as chat** or **Separate HTTPS URL** |
+| GitHub Gist | `muse-relay-widget.json` in your existing Gist, using its existing writer and preserving the other files | **Same as chat** |
+| Reference HTTPS relay on Node, Docker, Cloudflare Workers, Pages or Sites | `PUT /v1/widget` using the relay’s `MUSE_TOKEN` | **Same as chat** |
+| Your custom relay | The relay’s `GET /v1/widget` feed or a separate HTTPS JSON URL you agree on with Muse | **Same as chat** or **Separate URL** |
 
 1. Publish a sample from Muse. Upgrade the reference relay if using Gadget mode. Your device firmware can keep running its existing version.
 2. In Muse Relay, open **Settings → Dashboard widget**. Choose the source, enter its HTTPS URL and optional dedicated read key if needed, and save settings. Enable images in **Voice & images** for picture layouts. A separate URL can be set up without choosing a chat relay.
@@ -21,18 +21,29 @@ The shared Beta syncs your source when you open Muse Relay and every 60 seconds 
 
 ## Get an alert when Muse publishes an update
 
-1. In the installed Beta, set up the source and sync it once. In **Settings → Dashboard widget**, tap **Set up widget alerts**. Copy the alert key and store it as `MUSE_WIDGET_NOTIFY_KEY` in the secret settings used by your Muse publisher.
+1. In the installed Beta, set up the source and sync it once. In **Settings → G2 update alerts**, tap **Set up widget alerts**.
 2. In the Even app, allow Muse Relay notifications. If you skipped the prompt, go to **Settings → General → Notifications → Glasses**, enable **Glasses notifications**, then enable **Muse Relay** in **Sources → Plugins**. Enable **Display → Notification pop-ups** for the on-glasses pop-up.
-3. Close Muse Relay and leave the Even app running with G2 connected. Return to **Check alert setup** to confirm the link, or queue a test alert and close Muse Relay to check G2. The Widget can be off the Dashboard during alert delivery.
-4. After an alert, open Muse Relay in Even Hub. It syncs your source, and you can return to the Dashboard when sync completes.
+3. Close Muse Relay and leave the Even app running with G2 connected. Reopen **G2 update alerts** to check the link. Tap **Queue a test alert** and close Muse Relay to check G2. If an alert is already waiting, it takes priority over the test.
+4. Open **Ask Muse to send alerts**. Copy the alert key into the secret setting `MUSE_WIDGET_NOTIFY_KEY` used by your Muse publisher. Copy the request for Muse and add your preferences for when to notify you and what the title and message should say.
+5. After an alert, open Muse Relay in Even Hub. Return to the Dashboard when sync completes. You can receive alerts with the Widget off the Dashboard.
 
-Use **Turn off widget alerts** to revoke the key and clear the pending alert. If you change phones, accounts or glasses, turn off widget alerts and set up a new key. Update the key in your publisher as well. [Even Hub notification permissions and timing](https://hub.evenrealities.com/docs/build/notifications)
+Use **Disconnect alerts** to revoke the key and clear the pending alert. If you change phones, accounts or glasses, disconnect alerts and set up a new key. Update the key in your publisher as well. [Even Hub notification permissions and timing](https://hub.evenrealities.com/docs/build/notifications)
 
 ### Alert API for Muse
 
-Have Muse send the alert after it successfully publishes a change worth notifying you about. This is the same step for Gist, reference relays and custom HTTPS. Send `PUT /api/widget-notification` on the setup guide host with `Authorization: Bearer <MUSE_WIDGET_NOTIFY_KEY>` and `Content-Type: application/json`. The JSON is `{"updatedAt": 1796688000000}`. Use the actual publication time in Unix milliseconds and reuse that timestamp if you retry the same update.
+Have Muse send the alert after it successfully publishes a change worth notifying you about. This is the same step for Gist, reference relays and custom HTTPS. Send `PUT /api/widget-notification` on the setup guide host with `Authorization: Bearer <MUSE_WIDGET_NOTIFY_KEY>` and `Content-Type: application/json`. Use the actual publication time in Unix milliseconds as `updatedAt` and reuse that timestamp if you retry the same update.
 
-Keep Widget content, the source URL and relay credentials in your existing publication path. The alert service keeps one pending alert per setup for up to two hours. Additional updates during that window share the pending alert. The phone polls about every 60 seconds while the Even app is running and permissions are enabled. The app can defer delivery until you exit an active Plugin experience. Acknowledgment records handoff to the glasses. [Alert endpoint](https://muse-relay-guide.spicy-cup-4319.chatgpt.site/api/widget-notification)
+```json
+{
+  "updatedAt": 1796688000000,
+  "title": "Train change",
+  "description": "Your next train leaves at 8:21 from platform 2."
+}
+```
+
+The optional `title` is plain text on one line, up to 100 UTF-16 code units. The optional `description` is plain text up to 1,000 UTF-16 code units and can contain line breaks. The service uses standard wording for omitted fields. A request containing just `updatedAt` still works. [Alert endpoint](https://muse-relay-guide.spicy-cup-4319.chatgpt.site/api/widget-notification)
+
+Keep the Widget document, source URL and relay credentials in your existing publication path. The alert service keeps one pending alert per setup for up to two hours. A newer update replaces the pending message when its wording changes. Updates with identical wording share the pending alert. The phone polls about every 60 seconds while the Even app is running and permissions are enabled. The app can defer delivery until you exit an active Plugin experience. Acknowledgment records handoff to the glasses.
 
 HTTP 200 returns `{"queued":true}` for a newer revision or `{"queued":false}` for a retry or older revision. HTTP 404 means the setup is absent or expired. Reuse the same timestamp after a timeout or temporary server error. A setup expires after 90 days without another successful update or setup check. [Privacy notice](../PRIVACY.md)
 

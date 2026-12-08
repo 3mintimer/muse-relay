@@ -40,18 +40,27 @@ test('both Widget views bind the display slots and resolve their offline samples
 test('Widget alerts store the binding in Even and reuse the setup key across a failed write', async t => {
   const values = new Map<string, string>();
   const binding = 'f'.repeat(64), writer = 'b'.repeat(64);
-  let setupKey = '', failed = false;
+  let setupKey = '', failed = false, paired = false;
   t.mock.method(globalThis, 'fetch', async (url: string, request: RequestInit) => {
-    assert.equal(new URL(url).pathname, '/api/widget-notification');
+    const path = new URL(url).pathname;
     const bearer = new Headers(request.headers).get('Authorization')?.slice('Bearer '.length);
     assert.match(bearer ?? '', /^[a-f0-9]{64}$/);
+    if (path === '/api/widget-notification/test') {
+      assert.equal(request.method, 'POST');
+      assert.equal(bearer, setupKey);
+      return Response.json({ queued: true });
+    }
+    assert.equal(path, '/api/widget-notification');
     if (request.method === 'POST') {
       setupKey ||= bearer!;
       assert.equal(bearer, setupKey);
       assert.deepEqual(JSON.parse(request.body as string), { language: 'ja' });
       return Response.json({ binding, writer, paired: false });
     }
-    if (request.method === 'PUT') assert.equal(bearer, writer);
+    if (request.method === 'GET') {
+      assert.equal(bearer, setupKey);
+      return Response.json({ enabled: true, paired });
+    }
     if (request.method === 'DELETE') assert.equal(bearer, setupKey);
     return Response.json({ ok: true });
   });
@@ -69,12 +78,17 @@ test('Widget alerts store the binding in Even and reuse the setup key across a f
   const alerts = new WidgetNotifications(storage);
   await alerts.restore();
   assert.equal(alerts.key, writer);
+  assert.equal(await alerts.status(), 'expired');
   assert.equal(await alerts.enable('ja'), false);
   assert.equal(values.get(WIDGET_NOTIFICATION_BINDING_KEY), binding);
-  await alerts.test();
+  assert.equal(await alerts.status(), 'waiting');
+  paired = true;
+  assert.equal(await alerts.status(), 'linked');
+  assert.equal(await alerts.test(), true);
   await alerts.disable();
   assert.equal(alerts.hasSetup, false);
   assert.equal(values.get(WIDGET_NOTIFICATION_BINDING_KEY), '');
+  assert.equal(await alerts.status(), 'off');
 });
 
 test('Gist sync reads just its dedicated file and retains a complete conditional response', async t => {

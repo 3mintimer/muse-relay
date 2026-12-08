@@ -6,20 +6,30 @@ import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import app from '../app.json' with { type: 'json' };
 
-async function openPhone(t, snapshot = { messages: [], spaces: [] }, settings = {}) {
+async function openPhone(t, snapshot = { messages: [], spaces: [] }, settings = {}, nativeValues) {
   const server = await preview({ preview: { host: '127.0.0.1', port: 0, open: false } });
   t.after(() => server.close());
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 375, height: 660 }, isMobile: true, hasTouch: true });
   page.setDefaultTimeout(8000);
-  await page.addInitScript(initial => {
+  await page.addInitScript(({ initial, nativeValues }) => {
+    const saved = JSON.stringify({ settings: {
+      configured: true, language: 'en', relay: 'gadget', relayUrl: location.origin, relayToken: 'test', ...initial
+    } });
     if (!localStorage.getItem('muse-relay-state-v1')) {
-      localStorage.setItem('muse-relay-state-v1', JSON.stringify({ settings: {
-        configured: true, language: 'en', relay: 'gadget', relayUrl: location.origin, relayToken: 'test', ...initial
-      } }));
+      localStorage.setItem('muse-relay-state-v1', saved);
     }
-  }, settings);
+    if (nativeValues) {
+      const values = { 'muse-relay-v1': saved, ...nativeValues };
+      window.flutter_inappwebview = { async callHandler(_name, message) {
+        const { method, data } = JSON.parse(message);
+        if (method === 'getLocalStorage') return values[data.key] ?? '';
+        if (method === 'setLocalStorage') { values[data.key] = data.value; return true; }
+        return method === 'createStartUpPageContainer' ? 0 : true;
+      } };
+    }
+  }, { initial: settings, nativeValues });
   await page.route('**/v1/snapshot', async route => {
     if (new URL(route.request().url()).pathname !== '/v1/snapshot') return route.continue();
     await route.fulfill({ json: await snapshot });
@@ -147,7 +157,7 @@ test('a separate widget feed saves through the phone settings and keeps its key 
   const group = page.locator('[data-group="widget"]');
   await button('設定').tap();
   await group.locator('summary').tap();
-  await group.getByRole('combobox', { name: 'ウィジェットの配信元' }).selectOption('https');
+  await group.getByRole('combobox', { name: '表示元' }).selectOption('https');
   const url = group.getByRole('textbox', { name: 'ウィジェットの HTTPS URL' });
   const key = group.locator('#setting-widgetToken');
   await url.fill('https://widget.example.com/feed');
@@ -159,12 +169,11 @@ test('a separate widget feed saves through the phone settings and keeps its key 
   });
   const sync = button('ウィジェットを同期');
   const alerts = button('更新通知を設定');
-  const guide = group.getByRole('link', { name: 'ウィジェットの設定と Muse への依頼' });
+  const guide = group.getByRole('link', { name: 'ウィジェットの使い方' });
   await swipeToControl(touch, guide);
   await swipeToControl(touch, url);
   await swipeToControl(touch, guide);
   assert.ok(await sync.isDisabled());
-  assert.ok(await alerts.isDisabled());
   const save = button('設定を保存');
   assert.ok(await save.evaluate(control => {
     const { left, top, width, height, bottom } = control.getBoundingClientRect();
@@ -177,6 +186,10 @@ test('a separate widget feed saves through the phone settings and keeps its key 
   await group.locator('summary').tap();
   assert.equal(await url.inputValue(), 'https://widget.example.com/feed');
   assert.equal(await key.inputValue(), 'synthetic-widget-read-key');
+  const alertGroup = page.locator('[data-group="widget-alerts"]');
+  assert.ok(await alertGroup.locator('summary').getByText('未設定', { exact: true }).isVisible());
+  assert.equal(await alerts.isVisible(), false);
+  await alertGroup.locator('summary').tap();
   const alertPoint = await swipeToControl(touch, alerts);
   assert.ok(await alerts.isEnabled());
   await page.touchscreen.tap(alertPoint.x, alertPoint.y);
@@ -185,6 +198,61 @@ test('a separate widget feed saves through the phone settings and keeps its key 
   await page.waitForFunction(() => document.querySelector('#setting-widgetToken')?.value === '');
   assert.equal(await key.inputValue(), '');
   assert.ok(await sync.isDisabled());
+});
+
+test('phone separates the glasses link, test alert, and Muse instructions for an existing setup', { timeout: 45_000 }, async t => {
+  const admin = 'a'.repeat(64), writer = 'b'.repeat(64);
+  const { page, touch } = await openPhone(t, undefined, { language: 'ja', theme: 'light', widgetSource: 'relay' }, {
+    'muse-relay-widget-notification-setup': JSON.stringify({ admin, writer }),
+    'muse-relay-widget-notification-binding': 'c'.repeat(64),
+  });
+  const requests = [];
+  let paired = false;
+  await page.route('**/v1/widget', route => route.fulfill({ json: { layout: 'list', title: '朝のおすすめ', items: [{ text: '8:21の電車' }] } }));
+  await page.route('**/api/widget-notification**', route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST',
+      'access-control-allow-headers': 'Authorization, Content-Type' };
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    assert.equal(request.headers().authorization, 'Bearer ' + admin);
+    requests.push([request.method(), path]);
+    return route.fulfill({ headers, json: path.endsWith('/test') ? { queued: true } : { enabled: true, paired } });
+  });
+  await page.setViewportSize({ width: 320, height: 660 });
+  await page.evaluate(() => {
+    window.copiedAlertText = '';
+    Object.defineProperty(navigator, 'clipboard', { value: { async writeText(value) { window.copiedAlertText = value; } } });
+  });
+  const button = name => page.getByRole('button', { name, exact: true });
+  const group = page.locator('[data-group="widget-alerts"]');
+  const summary = group.locator(':scope > summary');
+  const muse = group.locator('[data-group="widget-alert-muse"]');
+  await button('設定').tap();
+  await summary.tap();
+  await summary.getByText('連携待ち', { exact: true }).waitFor();
+  assert.equal(await button('テスト通知を送る').count(), 0);
+  paired = true;
+  await button('連携状態を確認').tap();
+  await summary.getByText('連携済み', { exact: true }).waitFor();
+  assert.equal(await button('通知用の鍵をコピー').isVisible(), false);
+  const testPoint = await swipeToControl(touch, button('テスト通知を送る'));
+  await page.touchscreen.tap(testPoint.x, testPoint.y);
+  await group.getByRole('status').filter({ hasText: 'テスト通知を予約しました' }).waitFor();
+  await muse.locator('summary').tap();
+  const copy = button('Museへの依頼文をコピー');
+  const copyPoint = await swipeToControl(touch, copy);
+  await page.touchscreen.tap(copyPoint.x, copyPoint.y);
+  await group.getByRole('status').filter({ hasText: 'Muse に貼り付けてください' }).waitFor();
+  const prompt = await page.evaluate(() => window.copiedAlertText);
+  assert.match(prompt, /updatedAt.+title.+description/);
+  assert.ok(!prompt.includes(writer));
+  assert.ok(!prompt.includes(admin));
+  assert.deepEqual(requests, [
+    ['GET', '/api/widget-notification'], ['GET', '/api/widget-notification'], ['POST', '/api/widget-notification/test'],
+  ]);
+  await page.setViewportSize({ width: 430, height: 810 });
+  assert.ok(await page.locator('.app-scroll').evaluate(el => el.scrollWidth === el.clientWidth));
 });
 
 test('a dashboard request combines display formats, survives editing and sends only on user request', { timeout: 45_000 }, async t => {

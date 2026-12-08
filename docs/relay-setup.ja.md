@@ -40,7 +40,7 @@ Muse の返答で、変更内容、確認できた動作、自分に残ってい
 
 **設定 → ダッシュボードウィジェット** で現在の Gist・HTTPS 中継、または専用の HTTPS URL を選びます。Muse がサンプルを公開したら同期し、G2 ダッシュボードに Muse Relay を追加します。[設定と公開仕様](widgets.ja.md) · [Muse への依頼文をコピー](https://muse-relay-guide.spicy-cup-4319.chatgpt.site/ja/#widget)
 
-0.4.12 Beta では **更新通知を設定** し、Muse が公開後に通知を送るようにできます。G2 に通知が出たら Muse Relay を開いて同期し、ダッシュボードへ戻ります。閉じたまま自動取得するには、自分の HTTPS 配信元を指定した Private ビルドを使います。[更新通知と自動取得の手順](widgets.ja.md#muse-の更新を通知で受け取る)
+**設定 → G2への更新通知** で通知を設定し、公開後に通知する条件や文面をMuseに頼めます。G2 に通知が出たら Muse Relay を開いて同期します。閉じたまま自動取得するには、自分の HTTPS 配信元を指定した Private ビルドを使います。[更新通知と自動取得の手順](widgets.ja.md#muse-の更新を通知で受け取る)
 
 <a id="reply-suggestions-upgrade"></a>
 

@@ -41,8 +41,18 @@ export class WidgetNotifications {
     return result.paired === true;
   }
 
+  async status() {
+    if (!this.setup.admin) return 'off';
+    if (!this.setup.writer || !keyPattern.test(await this.storage.readStorage(WIDGET_NOTIFICATION_BINDING_KEY))) return 'expired';
+    const result = await this.request('GET', this.setup.admin);
+    if (typeof result.enabled !== 'boolean' || typeof result.paired !== 'boolean') throw new Error('Invalid Widget alert status');
+    return !result.enabled ? 'expired' : result.paired ? 'linked' : 'waiting';
+  }
+
   async test() {
-    await this.request('PUT', this.setup.writer, { updatedAt: Date.now() });
+    const result = await this.request('POST', this.setup.admin, undefined, '/test');
+    if (typeof result.queued !== 'boolean') throw new Error('Invalid Widget test response');
+    return result.queued;
   }
 
   async disable() {
@@ -57,8 +67,8 @@ export class WidgetNotifications {
     this.setup = setup;
   }
 
-  private async request(method: string, key: string, value?: object): Promise<Record<string, unknown>> {
-    const response = await fetch(endpoint, {
+  private async request(method: string, key: string, value?: object, path = ''): Promise<Record<string, unknown>> {
+    const response = await fetch(endpoint + path, {
       method,
       headers: { Authorization: `Bearer ${key}`, ...(value ? { 'Content-Type': 'application/json' } : {}) },
       body: value ? JSON.stringify(value) : undefined,

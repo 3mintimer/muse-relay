@@ -4,7 +4,7 @@ import { avatarDisplay } from '../core/motions';
 import { headAngleDial } from './head-angle';
 import { connectionSignature, defaults, endpoint, resolveSonioxConnection, sonioxAuthMode } from '../core/config';
 import { button, el, externalLink, icon, type IconName } from './dom';
-import { animationPrompt, avatarPrompt, museSetupPrompt, spacePrompt, type SpaceFormat, type SpacePromptControl, type SpacePromptOptions } from './prompts';
+import { animationPrompt, avatarPrompt, museSetupPrompt, spacePrompt, widgetAlertPrompt, type SpaceFormat, type SpacePromptControl, type SpacePromptOptions } from './prompts';
 import { locales, resolveLocale, translate } from '../core/i18n';
 import { motionKinds, type MotionKind, type Language } from '../core/types';
 import { checkSonioxConnection } from '../core/soniox';
@@ -15,7 +15,7 @@ import { directWidget } from '../core/widget';
 import { releaseUpdate, releaseUpdateRequest } from './release-update';
 
 type View = 'chat' | 'spaces' | 'settings' | 'shortcuts';
-type FeedbackLocation = 'page' | 'connection' | 'save' | 'prompts' | 'voice' | 'avatar' | 'destination' | 'widget';
+type FeedbackLocation = 'page' | 'connection' | 'save' | 'prompts' | 'voice' | 'avatar' | 'destination' | 'widget' | 'widget-alerts';
 type SpaceAddPage = 'choose' | 'samples' | 'create' | 'prompt' | 'receive' | 'register';
 type SpaceExample = SpaceSample['id'];
 
@@ -59,6 +59,7 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
   let destinationDraft: { connection: string; mode: ChatDestination['mode']; session: string } | undefined;
   let widgetReadKey = '';
   let revealWidgetNotificationKey = false;
+  let revealWidgetAlertPrompt = false;
   let tutorial = false;
   let tutorialMode: 'chat' | 'spaces' = 'chat';
   let tutorialStep = 0;
@@ -267,7 +268,7 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
       el('ul', 'update-changes',
         el('li', '', t('通信が途切れた後の返信取得、G2の録音設定、スペース表示が改善されました。', 'The app improves chat recovery, G2 recording settings, and Space display.')),
         el('li', '', t('チャット先の切り替え、Gadgetのチャット付随情報の分離、ダッシュボードのウィジェットには、使う機能と接続方式に応じた準備が必要です。', 'Chat destination switching, separate Gadget chat context, and Dashboard widgets may need setup for your connection.')),
-        el('li', '', t('ダッシュボードの更新をG2で知らせるには、「設定 → ダッシュボードウィジェット」で更新通知を設定します。通知を受けたらMuse Relayを開くと同期します。', 'Set up widget alerts in Settings → Dashboard widget. When an alert arrives on G2, open Muse Relay to sync the Dashboard.'))),
+        el('li', '', t('「設定 → G2への更新通知」から、Museに通知する条件と文面を頼めます。通知を受けたらMuse Relayを開くと同期します。', 'In Settings → G2 update alerts, ask Muse what to notify you about and what the alert should say. Open Muse Relay after an alert to sync.'))),
       el('section', 'even-card form-card', el('h3', 'update-version', t('Museへの更新依頼', 'Update request for Muse')),
         el('p', 'message-body', t('今のMuseとのチャットに依頼文を送り、使っている構成の確認と必要な更新を頼めます。', 'Send this request in your Muse chat to check your setup and apply the updates it needs.')),
         el('div', 'update-actions', add, copy),
@@ -382,13 +383,13 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
     }
     return area;
   }
-  function copyValue(label: string, value: string, key: string) {
+  function copyValue(label: string, value: string, key: string, location: FeedbackLocation = 'page') {
     const input = el('input', 'even-input copy-value'); input.readOnly = true; input.value = value;
     input.setAttribute('aria-label', label); focusKey(input, key);
     const copy = button(t('コピー', 'Copy'), () => { void run(async () => {
       try { await navigator.clipboard.writeText(value); uiNotice = t('コピーしました。', 'Copied.'); }
       catch { const current = root.querySelector<HTMLInputElement>(`[data-focus="${key}"]`); current?.focus(); current?.select(); uiNotice = t('選択した内容をコピーしてください。', 'Copy the selected text.'); }
-    }); }, { secondary: true, icon: 'copy', className: 'small-button' });
+    }, location); }, { secondary: true, icon: 'copy', className: 'small-button' });
     copy.setAttribute('aria-label', t('{label}をコピー', 'Copy {label}', { label }));
     return el('div', 'copy-field', el('span', 'field-label', label), el('div', 'copy-value-row', input, copy));
   }
@@ -1203,7 +1204,7 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
   function widgetSettings() {
     const title = t('ダッシュボードウィジェット', 'Dashboard widget');
     const locale = resolveLocale(draft.language);
-    const help = externalLink(t('ウィジェットの設定と Muse への依頼', 'Widget setup and Muse request'),
+    const help = externalLink(t('ウィジェットの使い方', 'Widget setup and Muse request'),
       guideUrl + (locale === 'en' ? '' : locale + '/') + '#widget');
     if (directWidget) {
       const label = t('ウィジェットの読み取りキー', 'Widget read key');
@@ -1231,15 +1232,15 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
     }
     const options: [Settings['widgetSource'], string][] = [
       ['off', t('オフ', 'Off')],
-      ['relay', t('チャットと同じ接続先', 'Same source as chat')],
-      ['https', t('ウィジェット専用 HTTPS URL', 'Separate HTTPS URL')],
+      ['relay', t('チャットと同じ', 'Same as chat')],
+      ['https', t('専用URL', 'Separate URL')],
     ];
     const saved = controller.state.settings;
     const changedSource = draft.widgetSource !== saved.widgetSource || draft.images !== saved.images ||
       (draft.widgetSource === 'https' ? draft.widgetUrl !== saved.widgetUrl || draft.widgetToken !== saved.widgetToken
         : signature() !== signature(saved));
     const status = controller.state.widgetStatus;
-    const statusText = status?.status === 'ready' ? t('同期済み · {title}。ダッシュボードに戻って表示を確認してください。', 'Synced · {title}. Return to the Dashboard to view it.', { title: status.title ?? '' })
+    const statusText = status?.status === 'ready' ? t('同期済み · {title}', 'Synced · {title}', { title: status.title ?? '' })
       : status?.status === 'empty' ? t('公開された内容がありません。Muse にウィジェットの更新を依頼してください。', 'Nothing has been published. Ask Muse to update the widget.')
       : status?.status === 'error' ? t('ウィジェットを取得できませんでした。配信元と公開内容を確認してください。', 'Could not fetch the widget. Check the source and its published content.')
       : status?.status === 'storage-error' ? t('Even アプリにウィジェットを保存できませんでした。', 'Could not save the widget in the Even app.')
@@ -1247,46 +1248,80 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
     const canSync = draft.widgetSource === 'https' || (draft.widgetSource === 'relay' && saved.configured);
     const saveHint = changedSource ? t('同期する前に設定を保存してください。', 'Save settings before syncing.')
       : draft.widgetSource === 'relay' && !saved.configured ? t('先にチャットの接続を設定してください。', 'Set up the chat connection first.') : '';
-    const statusMessage = statusText && !changedSource ? el('p', 'even-help', statusText) : null;
+    const statusMessage = draft.widgetSource !== 'off' && (saveHint || (!changedSource && statusText))
+      ? el('p', 'even-help', saveHint || statusText) : null;
     statusMessage?.setAttribute('role', 'status');
-    const alerts = controller.state.widgetNotificationsConfigured;
-    const notificationKey = revealWidgetNotificationKey ? controller.widgetNotificationKey() : '';
-    const notificationSettings = draft.widgetSource !== 'off' || alerts ? el('div', 'even-card',
-      el('h3', 'connection-heading', t('ウィジェットの更新通知', 'Widget update alerts')),
-      small(t('グラスで更新を知らせます。EvenアプリでMuse Relayの通知を許可し、鍵をMuseの秘密設定に登録してください。', 'Allow Muse Relay notifications in the Even app and add the key to your Muse secret settings. Alerts appear on your glasses.')),
-      button(alerts ? t('通知設定を確認', 'Check alert setup') : t('更新通知を設定', 'Set up widget alerts'), () => { void run(async () => {
-        const paired = await controller.configureWidgetNotifications();
-        uiNotice = paired ? t('グラスと連携済みです。テスト通知を送れます。', 'Glasses linked. You can queue a test alert.')
-          : t('通知設定を保存しました。Evenアプリで通知を許可し、Muse Relayを閉じて連携してください。', 'Alert setup saved. Enable notifications in the Even app and close Muse Relay to link your glasses.');
-      }, 'widget'); }, { secondary: true, disabled: !editable() || (!alerts && (!canSync || changedSource)) }),
-      alerts ? button(t('通知用の鍵をコピー', 'Copy alert key'), () => { void run(async () => {
-        const key = controller.widgetNotificationKey();
+    const sourceLabel = options.find(([source]) => source === draft.widgetSource)?.[1] ?? '';
+    return settingsGroup('widget', title, sourceLabel,
+      el('div', 'even-card form-card widget-panel', select('widgetSource', t('表示元', 'Widget source'), options),
+        draft.widgetSource === 'https' ? field('widgetUrl', t('ウィジェットの HTTPS URL', 'HTTPS widget URL'), 'https://relay.example.com/v1/widget') : null,
+        draft.widgetSource === 'https' ? field('widgetToken', t('ウィジェットのアクセスキー（任意）', 'Widget access key (optional)'), '', true) : null,
+        statusMessage,
+        draft.widgetSource !== 'off' ? button(t('ウィジェットを同期', 'Sync widget'), () => { void run(() => controller.syncWidget(), 'widget'); },
+          { icon: 'refresh', secondary: true, disabled: !canSync || changedSource || !editable() || status?.status === 'syncing' }) : null,
+        notifications('widget'), help));
+  }
+  function widgetNotificationSettings() {
+    const status = controller.state.widgetNotificationStatus ?? 'off';
+    const setup = status === 'off' || status === 'expired';
+    const checking = status === 'checking' || status === 'unchecked';
+    const linked = status === 'linked';
+    const saved = controller.state.settings;
+    const sourceReady = saved.widgetSource === 'https' || (saved.widgetSource === 'relay' && saved.configured);
+    const label = status === 'off' ? t('未設定', 'Not set up') : status === 'expired' ? t('再設定が必要', 'Setup needed')
+      : checking ? t('確認中…', 'Checking…') : linked ? t('連携済み', 'Linked')
+      : status === 'waiting' ? t('連携待ち', 'Waiting to link') : t('確認できません', 'Status unavailable');
+    const detail = setup && !sourceReady ? t('ウィジェットの表示元を選び、設定を保存してください。', 'Choose a widget source and save your settings.')
+      : status === 'off' ? t('Museがウィジェットの更新をG2に知らせます。', 'Muse can alert you on G2 when the widget updates.')
+      : status === 'waiting' ? t('EvenアプリでMuse Relayの通知を許可し、Muse Relayを一度閉じると連携されます。', 'Allow Muse Relay notifications in the Even app, then close Muse Relay to link.')
+      : linked ? t('通知を受けたらMuse Relayを開くと、ウィジェットに最新の内容が表示されます。', 'Open Muse Relay after an alert to sync the latest widget content.') : '';
+    const key = controller.widgetNotificationKey();
+    const spec = 'https://github.com/3mintimer/muse-relay/blob/v' + releaseUpdate.to + '-beta.1/docs/';
+    const japanese = resolveLocale(draft.language) === 'ja';
+    const request = widgetAlertPrompt(japanese, spec + (japanese ? 'widgets.ja.md#muse-から更新通知を送る-api' : 'widgets.md#alert-api-for-muse'));
+    const requestPreview = revealWidgetAlertPrompt ? el('textarea', 'even-input prompt-text') : null;
+    if (requestPreview) {
+      requestPreview.readOnly = true; requestPreview.rows = 6; requestPreview.value = request;
+      requestPreview.setAttribute('aria-label', t('Museへの通知依頼文', 'Widget alert request for Muse'));
+    }
+    const muse = linked && key ? settingsGroup('widget-alert-muse', t('Museに通知を依頼', 'Ask Muse to send alerts'), '',
+      small(t('通知用の鍵をMuseの秘密設定に保存し、依頼文に通知の条件と文面の希望を添えてください。', 'Save the alert key to Muse secret settings. Add your preferences for when to notify you and what to say.')),
+      button(t('通知用の鍵をコピー', 'Copy alert key'), () => { void run(async () => {
         try {
           await navigator.clipboard.writeText(key);
           uiNotice = t('鍵をコピーしました。Museの秘密設定に保存してください。', 'Key copied. Save it in your Muse secret settings.');
         } catch { revealWidgetNotificationKey = true; }
-      }, 'widget'); }, { secondary: true, icon: 'copy', disabled: !editable() }) : null,
-      notificationKey ? copyValue(t('通知用の鍵', 'Alert key'), notificationKey, 'widget-alert-key') : null,
-      alerts ? button(t('テスト通知を送る', 'Queue a test alert'), () => { void run(async () => {
-        await controller.testWidgetNotification();
-        uiNotice = t('テスト通知を予約しました。Muse Relayを閉じてグラスを確認してください。', 'Test alert queued. Close Muse Relay and check your glasses.');
-      }, 'widget'); }, { secondary: true, disabled: !editable() }) : null,
-      alerts ? button(t('更新通知を解除', 'Turn off widget alerts'), () => { void run(async () => {
-        await controller.disableWidgetNotifications();
-        revealWidgetNotificationKey = false;
-        uiNotice = t('更新通知を解除しました。', 'Widget alerts turned off.');
-      }, 'widget'); }, { secondary: true, disabled: !editable() }) : null) : null;
-    return settingsGroup('widget', title, options.find(([value]) => value === draft.widgetSource)?.[1] || '',
-      el('div', 'even-card', select('widgetSource', t('ウィジェットの配信元', 'Widget source'), options),
-        draft.widgetSource === 'https' ? field('widgetUrl', t('ウィジェットの HTTPS URL', 'HTTPS widget URL'), 'https://relay.example.com/v1/widget') : null,
-        draft.widgetSource === 'https' ? field('widgetToken', t('ウィジェットのアクセスキー（任意）', 'Widget access key (optional)'), '', true) : null),
-      draft.widgetSource !== 'off' ? small(t('Muse Relay を開くと同期します。画像を表示するには「音声と画像」で画像を有効にしてください。', 'Syncs when Muse Relay is open. To show images, enable them in Voice & images.')) : null,
-      saveHint ? small(saveHint) : null,
-      draft.widgetSource !== 'off' ? button(t('ウィジェットを同期', 'Sync widget'), () => { void run(() => controller.syncWidget(), 'widget'); },
-        { icon: 'refresh', secondary: true, disabled: !canSync || changedSource || !editable() || status?.status === 'syncing' }) : null,
-      statusMessage,
-      notificationSettings,
-      notifications('widget'), help);
+      }, 'widget-alerts'); }, { secondary: true, icon: 'copy', disabled: !editable() }),
+      revealWidgetNotificationKey ? copyValue(t('通知用の鍵', 'Alert key'), key, 'widget-alert-key', 'widget-alerts') : null,
+      button(t('Museへの依頼文をコピー', 'Copy request for Muse'), () => { void run(async () => {
+        try {
+          await navigator.clipboard.writeText(request);
+          uiNotice = t('コピーしました。Muse に貼り付けてください。', 'Copied. Paste it into Muse.');
+        } catch { revealWidgetAlertPrompt = true; }
+      }, 'widget-alerts'); }, { secondary: true, icon: 'copy', disabled: !editable() }), requestPreview) : null;
+    const configure = setup || (status === 'unavailable' && !key) ? button(
+      status === 'off' ? t('更新通知を設定', 'Set up widget alerts') : t('更新通知を再設定', 'Set up alerts again'),
+      () => { void run(() => controller.configureWidgetNotifications(), 'widget-alerts'); }, { disabled: !editable() || !sourceReady }) : null;
+    const refresh = status === 'waiting' || status === 'unavailable' || status === 'unchecked' ? button(
+      t('連携状態を確認', 'Check glasses link'), () => { void controller.refreshWidgetNotificationStatus(); }, { secondary: true, disabled: !editable() }) : null;
+    const test = linked ? button(t('テスト通知を送る', 'Queue a test alert'), () => { void run(async () => {
+      const queued = await controller.testWidgetNotification();
+      uiNotice = queued ? t('テスト通知を予約しました。Muse Relayを閉じてグラスを確認してください。', 'Test alert queued. Close Muse Relay and check your glasses.')
+        : t('通知が待機中です。Muse Relayを閉じてグラスを確認してください。', 'An alert is already queued. Close Muse Relay and check your glasses.');
+    }, 'widget-alerts'); }, { secondary: true, disabled: !editable() }) : null;
+    const disconnect = status !== 'off' && !checking ? button(t('通知の連携を解除', 'Disconnect alerts'), () => { void run(async () => {
+      await controller.disableWidgetNotifications();
+      revealWidgetNotificationKey = false; revealWidgetAlertPrompt = false; settingsGroups.delete('widget-alert-muse');
+      uiNotice = t('更新通知を解除しました。', 'Widget alerts turned off.');
+    }, 'widget-alerts'); }, { secondary: true, className: 'quiet-button small-button widget-disconnect', disabled: !editable() }) : null;
+    const group = settingsGroup('widget-alerts', t('G2への更新通知', 'G2 update alerts'), label, status === 'checking' ? null :
+      el('div', 'even-card form-card widget-panel', detail ? small(detail) : null, configure, refresh, muse, test, disconnect, notifications('widget-alerts')));
+    group.addEventListener('click', event => {
+      if (!working && group.open && event.target instanceof Element && event.target.closest('summary') === group.firstElementChild) {
+        void controller.refreshWidgetNotificationStatus();
+      }
+    });
+    return group;
   }
   function settingsContent() {
     const content = el('div', 'settings-content', el('h2', 'page-title', t('設定', 'Settings')));
@@ -1321,6 +1356,7 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
       button(t('復帰操作を試す', 'Try restoring the display'), () => { tutorial = true; tutorialMode = 'chat'; tutorialStep = 4; tutorialDemo = false; render(); }, { secondary: true, icon: 'help', className: 'full-width' }))));
     content.append(headWakeSettings(), avatarSettings());
     content.append(widgetSettings());
+    if (!directWidget) content.append(widgetNotificationSettings());
     content.append(settingsGroup('display', t('テーマと言語', 'Theme & language'), draft.language === 'system' ? t('端末に合わせる', 'Follow phone') : languageOptions().find(([id]) => id === draft.language)![1], el('div', 'even-card',
       select('theme', t('テーマ', 'Theme'), [['system', t('システム', 'System')], ['light', t('ライト', 'Light')], ['dark', t('ダーク', 'Dark')]], theme),
       select('language', t('表示言語', 'Language'), languageOptions()))));
@@ -1391,10 +1427,16 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
     for (const [name, label, nameIcon] of [['chat', t('チャット', 'Chat'), 'chat'], ['spaces', t('スペース', 'Spaces'), 'spaces'], ['shortcuts', t('ショートカット','Shortcuts'),'shortcuts'], ['settings', t('設定', 'Settings'), 'settings']] as const) {
       const b = button(label, () => {
         updatesOpen = false; view = name; uiError = ''; uiNotice = ''; render(); scrollArea.scrollTop = 0;
+        refreshVisibleWidgetAlerts();
       }, { secondary: true, icon: nameIcon, className: `nav-button ${!updatesOpen && name === view ? 'is-current' : ''}` });
       if (!updatesOpen && name === view) b.setAttribute('aria-current', 'page'); nav.append(b);
     }
     return nav;
+  }
+  function refreshVisibleWidgetAlerts() {
+    if (!document.hidden && !working && view === 'settings' && settingsGroups.has('widget-alerts')) {
+      void controller.refreshWidgetNotificationStatus();
+    }
   }
   function tutorialDialog() {
     const spaces = tutorialMode === 'spaces';
@@ -1594,6 +1636,7 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
   window.visualViewport?.addEventListener('scroll', followViewportPan);
   window.visualViewport?.addEventListener('resize', scheduleViewportUpdate);
   window.addEventListener('resize', scheduleViewportUpdate);
+  document.addEventListener('visibilitychange', refreshVisibleWidgetAlerts);
   updateViewport(false);
   render();
   return () => {
@@ -1606,6 +1649,7 @@ export function mountApp(root: HTMLElement, controller: AppController): () => vo
     window.visualViewport?.removeEventListener('scroll', followViewportPan);
     window.visualViewport?.removeEventListener('resize', scheduleViewportUpdate);
     window.removeEventListener('resize', scheduleViewportUpdate);
+    document.removeEventListener('visibilitychange', refreshVisibleWidgetAlerts);
     root.style.removeProperty('--app-height'); root.style.removeProperty('--app-top');
   };
 }

@@ -2,6 +2,7 @@ import { dailyActor, readJson, RequestError } from './feedback.mjs';
 
 export const widgetNotificationApi = '/api/widget-notification';
 export const widgetNotificationPoll = '/widget/notifications';
+export const widgetNotificationTest = '/api/widget-notification/test';
 
 const DAY = 86_400_000;
 const SETUP_LIFETIME = 90 * DAY;
@@ -21,6 +22,8 @@ const messages = {
 };
 const empty = { notification: { available: false } };
 const apiCors = { 'access-control-allow-origin': '*' };
+const clearEvent = `UPDATE widget_notifications
+  SET pending_id = NULL, pending_until = 0, pending_title = NULL, pending_description = NULL`;
 
 function json(body, status = 200, headers = {}) {
   return Response.json(body, { status, headers: { 'cache-control': 'no-store', ...headers } });
@@ -73,26 +76,56 @@ async function enable(request, env, binding, writer, now) {
   throw new RequestError(429, 'rate_limited');
 }
 
+function notificationText(value, maximum, allowNewlines) {
+  if (value === undefined) return null;
+  if (typeof value !== 'string') throw new RequestError(400, 'invalid_notification_text');
+  const text = value.replace(/\r\n?/g, '\n').trim();
+  const checked = allowNewlines ? text.replaceAll('\n', '') : text;
+  if (!text || text.length > maximum || /\p{Cc}/u.test(checked)) throw new RequestError(400, 'invalid_notification_text');
+  return text;
+}
+
 async function writeEvent(request, db, writer, now) {
-  const input = await readJson(request, 512);
+  const input = await readJson(request, 8192);
   const revision = input?.updatedAt;
-  if (!Number.isSafeInteger(revision) || revision <= 0 || revision > now + 5 * 60_000 || Object.keys(input).length !== 1) {
+  if (!Number.isSafeInteger(revision) || revision <= 0 || revision > now + 5 * 60_000) {
     throw new RequestError(400, 'invalid_revision');
   }
+  if (Object.keys(input).some(field => !['updatedAt', 'title', 'description'].includes(field))) {
+    throw new RequestError(400, 'invalid_fields');
+  }
+  const title = notificationText(input.title, 100, false);
+  const description = notificationText(input.description, 1000, true);
+  // A changed message gets a new ID so a late acknowledgment cannot clear it.
+  const sameEvent = 'pending_id IS NOT NULL AND pending_until > ? AND pending_title IS ? AND pending_description IS ?';
+  const expected = [now, title, description];
   const result = await db.prepare(`UPDATE widget_notifications
     SET last_revision = ?, expires_at = ?,
-      pending_id = CASE WHEN pending_id IS NOT NULL AND pending_until > ? THEN pending_id ELSE ? END,
-      pending_until = CASE WHEN pending_id IS NOT NULL AND pending_until > ? THEN pending_until ELSE ? END
+      pending_id = CASE WHEN ${sameEvent} THEN pending_id ELSE ? END,
+      pending_until = CASE WHEN ${sameEvent} THEN pending_until ELSE ? END,
+      pending_title = ?, pending_description = ?
     WHERE writer = ? AND expires_at > ? AND last_revision < ?`)
-    .bind(revision, now + SETUP_LIFETIME, now, `widget-${crypto.randomUUID()}`, now, now + EVENT_LIFETIME, writer, now, revision).run();
+    .bind(revision, now + SETUP_LIFETIME, ...expected, `widget-${crypto.randomUUID()}`,
+      ...expected, now + EVENT_LIFETIME, title, description, writer, now, revision).run();
   if (Number(result.meta?.changes) === 1) return true;
   if (await db.prepare('SELECT 1 AS active FROM widget_notifications WHERE writer = ? AND expires_at > ?')
     .bind(writer, now).first('active')) return false;
   throw new RequestError(404, 'setup_required');
 }
 
-async function api(request, env, now) {
-  const allow = 'GET, POST, PUT, DELETE, OPTIONS';
+async function queueTest(db, binding, now) {
+  const result = await db.prepare(`UPDATE widget_notifications
+    SET pending_id = ?, pending_until = ?, pending_title = NULL, pending_description = NULL
+    WHERE binding = ? AND expires_at > ? AND recipient IS NOT NULL AND (pending_id IS NULL OR pending_until <= ?)`)
+    .bind(`widget-${crypto.randomUUID()}`, now + EVENT_LIFETIME, binding, now, now).run();
+  if (Number(result.meta?.changes) === 1) return true;
+  if (await db.prepare('SELECT recipient FROM widget_notifications WHERE binding = ? AND expires_at > ?')
+    .bind(binding, now).first('recipient')) return false;
+  throw new RequestError(409, 'pairing_required');
+}
+
+async function api(request, env, now, isTest) {
+  const allow = isTest ? 'POST, OPTIONS' : 'GET, POST, PUT, DELETE, OPTIONS';
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: {
     ...apiCors, 'access-control-allow-methods': allow, 'access-control-allow-headers': 'Authorization, Content-Type',
   } });
@@ -101,6 +134,10 @@ async function api(request, env, now) {
     if (!key) throw new RequestError(401, 'unauthorized');
     if (!env?.DB) throw new RequestError(503, 'unavailable');
     const db = env.DB;
+    if (isTest) {
+      if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405, { ...apiCors, allow });
+      return json({ queued: await queueTest(db, await digest(`widget-binding:${key}`), now) }, 200, apiCors);
+    }
     if (request.method === 'PUT') return json({ queued: await writeEvent(request, db, await digest(`widget-writer:${key}`), now) }, 200, apiCors);
     const binding = await digest(`widget-binding:${key}`);
     if (request.method === 'POST') {
@@ -149,19 +186,26 @@ async function poll(request, db, now) {
     throw new RequestError(400, 'invalid_acknowledgments');
   }
   if (ids.length) {
-    await db.prepare(`UPDATE widget_notifications SET pending_id = NULL, pending_until = 0
+    await db.prepare(`${clearEvent}
       WHERE recipient = ? AND pending_id IN (${ids.map(() => '?').join(',')})`).bind(recipient, ...ids).run();
   }
-  const event = await db.prepare(`SELECT language, pending_id FROM widget_notifications
-    WHERE recipient = ? AND expires_at > ? AND pending_until > ? AND pending_id IS NOT NULL`)
-    .bind(recipient, now, now).first();
+  const event = await db.prepare(`SELECT language, pending_id, pending_until, pending_title, pending_description
+    FROM widget_notifications WHERE recipient = ? AND expires_at > ? AND pending_id IS NOT NULL`)
+    .bind(recipient, now).first();
   if (!event) return json(empty);
+  if (event.pending_until <= now) {
+    await db.prepare(`${clearEvent} WHERE recipient = ? AND pending_id = ?`).bind(recipient, event.pending_id).run();
+    return json(empty);
+  }
   const [title, description] = messages[event.language] ?? messages.en;
-  return json({ notification: { available: true, id: event.pending_id, title, description } });
+  return json({ notification: { available: true, id: event.pending_id,
+    title: event.pending_title ?? title, description: event.pending_description ?? description } });
 }
 
 export async function handleWidgetNotification(request, env, url, now = Date.now()) {
-  if (url.pathname === widgetNotificationApi) return api(request, env, now);
+  if (url.pathname === widgetNotificationApi || url.pathname === widgetNotificationTest) {
+    return api(request, env, now, url.pathname === widgetNotificationTest);
+  }
   try {
     if (url.pathname === widgetNotificationPoll) {
       if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405, { allow: 'POST' });

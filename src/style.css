@@ -300,6 +300,13 @@ img.avatar-preview { width: 48px; height: 48px; margin: 0; }
 .settings-group .even-row + .even-row,
 .settings-group .even-row + .with-hint,
 .settings-group .with-hint + .with-hint { box-shadow: inset 0 1px var(--even-border); }
+.widget-panel, [data-group="widget-alert-muse"] .settings-group-body { display: grid; gap: 10px; }
+.widget-panel .field, .widget-panel .even-help, .widget-panel .settings-group { margin: 0; }
+.widget-panel .select-row { padding: 0; }
+.widget-panel > button, [data-group="widget-alert-muse"] .settings-group-body > button { justify-self: start; }
+[data-group="widget-alert-muse"] > summary { background: var(--even-bg); padding: 10px 12px; min-height: 44px; }
+[data-group="widget-alert-muse"] > summary > .muted:empty { display: none; }
+.even-ui .widget-disconnect { padding-inline: 0; border: 0; text-decoration: underline; text-underline-offset: 3px; }
 .even-ui .calibration-action { width: 100%; justify-content: flex-start; min-height: 52px; }
 .calibration-result { display: block; }
 .settings-save { flex: none; padding: 4px max(12px, env(safe-area-inset-right, 0px)) 4px max(12px, env(safe-area-inset-left, 0px)); }

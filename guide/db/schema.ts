@@ -34,4 +34,6 @@ export const widgetNotifications = sqliteTable('widget_notifications', {
   lastRevision: integer('last_revision').notNull().default(0),
   pendingId: text('pending_id'),
   pendingUntil: integer('pending_until').notNull().default(0),
+  pendingTitle: text('pending_title'),
+  pendingDescription: text('pending_description'),
 }, table => [index('widget_notifications_expiry').on(table.expiresAt)]);

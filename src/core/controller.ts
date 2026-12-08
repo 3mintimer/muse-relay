@@ -1,7 +1,7 @@
 import type { EvenAppBridge, EvenHubEvent } from '@evenrealities/even_hub_sdk';
 import { ImuReportPace, AudioInputSource, AudioSpeakerRole } from '@evenrealities/even_hub_sdk';
 import { getTextWidth } from '@evenrealities/pretext';
-import type { AppController, AppState, Attachment, Message, Relay, RelayRequest, Settings, Space, SpaceItem, SpaceControl, MuseProfile } from './types';
+import type { AppController, AppState, Attachment, Message, Relay, RelayRequest, Settings, Space, SpaceItem, SpaceControl, MuseProfile, WidgetNotificationStatus } from './types';
 import { motionKinds, type MotionKind } from './types';
 import { AvatarMotions, avatarDisplay } from './motions';
 import { connectionSignature, defaults, httpsConnection, validateSettings, widgetEndpoint } from './config';
@@ -211,11 +211,22 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
     write: value => glasses.writeStorage(WIDGET_DISPLAY_KEY, value),
   }, status => { state.widgetStatus = status; emit(); });
   const widgetNotifications = new WidgetNotifications(glasses);
-  async function updateWidgetNotifications<T>(action: () => Promise<T>): Promise<T> {
+  let widgetNotificationRevision = 0;
+  function setNotificationStatus(status: WidgetNotificationStatus) {
+    state.widgetNotificationStatus = status;
+    emit();
+  }
+  async function updateWidgetNotifications<T>(action: () => Promise<T>, failure: string): Promise<T> {
     if (!detectNativeHost()) throw new Error(text('Even アプリで Muse Relay を開いてください。', 'Open Muse Relay in the Even app.'));
     try { return await action(); }
-    catch { throw new Error(text('更新通知を設定できませんでした。通信と通知設定を確認してください。', 'Could not set up widget alerts. Check the connection and notification settings.')); }
-    finally { state.widgetNotificationsConfigured = !!widgetNotifications.key; emit(); }
+    catch { throw new Error(failure); }
+  }
+  async function refreshWidgetNotificationStatus() {
+    if (!widgetNotifications.hasSetup || state.widgetNotificationStatus === 'checking') return;
+    const revision = ++widgetNotificationRevision;
+    setNotificationStatus('checking');
+    const status = await widgetNotifications.status().catch(() => 'unavailable' as const);
+    if (revision === widgetNotificationRevision) setNotificationStatus(status);
   }
   function configureWidget() {
     if (directWidget || !nativeHost || state.persistence === 'loading') return;
@@ -535,7 +546,8 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
     if (nativeHost && !directWidget) {
       await widgetNotifications.restore().catch(() => {});
       if (generation !== settingsGeneration) return;
-      state.widgetNotificationsConfigured = !!widgetNotifications.key;
+      ++widgetNotificationRevision;
+      state.widgetNotificationStatus = widgetNotifications.hasSetup ? 'unchecked' : 'off';
     }
     configureWidget();
     raise.reset();fire(syncImu());
@@ -1529,10 +1541,27 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
       try { await glasses.writeStorage(WIDGET_READ_KEY, key); }
       catch { throw new Error(text('ウィジェットの設定を Even アプリに保存できませんでした。', 'Could not save widget settings in the Even app.')); }
     },
-    configureWidgetNotifications: () => updateWidgetNotifications(() => widgetNotifications.enable(resolveLocale(state.settings.language))),
+    async configureWidgetNotifications() {
+      ++widgetNotificationRevision;
+      try {
+        const paired = await updateWidgetNotifications(() => widgetNotifications.enable(resolveLocale(state.settings.language)),
+          text('更新通知を設定できませんでした。通信と通知設定を確認してください。', 'Could not set up widget alerts. Check the connection and notification settings.'));
+        setNotificationStatus(paired ? 'linked' : 'waiting');
+      } catch (error) {
+        setNotificationStatus(widgetNotifications.hasSetup ? 'unavailable' : 'off');
+        throw error;
+      }
+    },
+    refreshWidgetNotificationStatus,
     widgetNotificationKey: () => widgetNotifications.key,
-    testWidgetNotification: () => updateWidgetNotifications(() => widgetNotifications.test()),
-    disableWidgetNotifications: () => updateWidgetNotifications(() => widgetNotifications.disable()),
+    testWidgetNotification: () => updateWidgetNotifications(() => widgetNotifications.test(),
+      text('テスト通知を準備できませんでした。連携状態を確認してください。', 'Could not queue a test alert. Check the glasses link.')),
+    async disableWidgetNotifications() {
+      await updateWidgetNotifications(() => widgetNotifications.disable(),
+        text('通知の連携を解除できませんでした。通信を確認してください。', 'Could not disconnect alerts. Check the connection.'));
+      ++widgetNotificationRevision;
+      setNotificationStatus('off');
+    },
     reloadSettings:()=>guarded(loadSettings),
     async checkConnection(settings=state.settings){return guarded(async()=>makeRelay(validateSettings({...settings,voice:'muse'})).read());},
     async setChatDestination(destination){await guarded(async()=>{

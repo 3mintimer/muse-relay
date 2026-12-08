@@ -15,6 +15,13 @@
       "when": 1796685806949,
       "tag": "0001_widget_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796687823276,
+      "tag": "0002_widget_notification_text",
+      "breakpoints": true
     }
   ]
 }

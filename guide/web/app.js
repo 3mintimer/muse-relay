@@ -122,7 +122,7 @@ function renderWidgetRequest() {
     t("Set up my Muse Relay Dashboard widget using the publishing contract at {0}.", [contract]),
     destination,
     t("Choose list, thumbnails, text-image or image-text for the content. Publish a sample I can check on G2. Set a recurring update only after I give you the content and schedule. Use my existing secure credential setup."),
-    t("If I enable widget alerts, use the alert API after publishing changes worth notifying me about. Keep the dedicated key in Muse secret settings."),
+    t("If I enable widget alerts, send the update time and a short title and message to the alert API after publishing. Follow my preferences for when to notify me. Keep the alert key in Muse secret settings."),
   ].join('\n\n');
   $('#copy-widget').disabled = false;
   $('#widget-status').textContent = '';
