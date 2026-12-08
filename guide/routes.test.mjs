@@ -92,8 +92,7 @@ test('all nine pages contain translated titles, actions, navigation, and languag
       ['button', 'Copy upgrade request for Muse'],
       ['h3', 'Reply suggestions on G2'],
       ['h2', 'Ask Muse to set it up'],
-      ['h2', 'Dashboard widget'],
-      ['button', 'Copy widget request for Muse'],
+      ['p', 'Muse Relay 0.4.14 removes the Dashboard widget and G2 update alerts. You can keep using your existing chat connection.'],
       ['button', 'Copy instructions'],
       ['summary', 'Reply arrived, but no transcript'],
       ['a', 'Setup'],
@@ -113,8 +112,8 @@ test('all nine pages contain translated titles, actions, navigation, and languag
       for (const [name, value] of [['href', languageHref(target)], ['lang', target], ['hreflang', target]]) assert.ok(tag.includes(`${name}="${value}"`), `${code}: language link ${name}`);
       if (target === code) assert.ok(tag.includes('aria-current="page"'));
     }
-    for (const anchor of ['setup', 'connection', 'chat-destination', 'voice', 'relay', 'feedback', 'g2muse', 'reply-suggestions-upgrade', 'widget']) assert.ok(html.includes(`id="${anchor}"`));
-    assert.ok(html.includes(`/blob/beta/docs/widgets${code === 'ja' ? '.ja' : ''}.md`));
+    for (const anchor of ['setup', 'connection', 'chat-destination', 'voice', 'relay', 'feedback', 'g2muse', 'reply-suggestions-upgrade']) assert.ok(html.includes(`id="${anchor}"`));
+    assert.doesNotMatch(html, /(?:id="widget"|href="#widget"|id="copy-widget")/);
     assert.ok(html.includes('src="/app.js"') && html.includes('href="/style.css"'));
     assert.ok(html.includes(`/docs/relay-setup${code === 'ja' ? '.ja' : ''}.md`));
     assert.ok(html.includes(`/docs/relay-setup${code === 'ja' ? '.ja' : ''}.md#relay-upgrade`));
@@ -135,12 +134,19 @@ test('all nine pages contain translated titles, actions, navigation, and languag
   assert.ok(!etags.has(null));
 });
 
-test('the widget readiness URL returns only static data', async () => {
+test('the former widget delivery and alert URLs are retired', async () => {
   const guide = await handler();
-  const response = await guide.fetch(new Request(origin + '/widget/status.json'), {});
-  assert.equal(response.status, 200);
-  assert.match(response.headers.get('content-type'), /^application\/json/);
-  assert.deepEqual(await response.json(), { ready: true });
+  for (const [path, method] of [
+    ['/widget/status.json', 'GET'],
+    ['/widget/status.json?binding=old-binding', 'GET'],
+    ['/widget/notifications', 'POST'],
+    ['/api/widget-notification', 'GET'],
+    ['/api/widget-notification', 'POST'],
+    ['/api/widget-notification/test', 'POST'],
+  ]) {
+    const response = await guide.fetch(new Request(origin + path, { method }), {});
+    assert.equal(response.status, 404, `${method} ${path}`);
+  }
 });
 
 test('legacy language queries, English alias, and conditional requests use the correct HTML', async () => {

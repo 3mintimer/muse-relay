@@ -3,12 +3,6 @@ import { MOTION_SPACE_ID } from '../core/types';
 import { sonioxAuthMode } from '../core/config';
 import { languageName } from '../core/i18n';
 
-export function widgetAlertPrompt(japanese: boolean, contract: string): string {
-  if (japanese) return `Muse Relay のダッシュボードを更新したら、私が指定した条件に合う更新を G2 に通知してください。通知の見出しと本文は、その更新の要点が伝わる短い文にしてください。本文の続きが必要なら、Muse Relay を開くよう案内してください。\n\n通知 API には実際の公開時刻（Unixミリ秒）を updatedAt、見出しを title、本文を description で送ってください。同じ更新の再送には同じ時刻を使ってください。通知用の鍵 MUSE_WIDGET_NOTIFY_KEY は Muse の秘密設定から参照してください。鍵の値はチャットやログに出さないでください。\n\n${contract}`;
-  return `When you publish to my Muse Relay Dashboard, notify G2 about updates that meet my conditions. Use a short title and message that tell me what changed. If I need more detail, ask me to open Muse Relay.\n\nSend the actual publication time in Unix milliseconds as updatedAt, a short title as title, and the body as description. Reuse the timestamp on retries. Read MUSE_WIDGET_NOTIFY_KEY from Muse secret settings and keep its value out of chat and logs.\n\n${contract}`;
-}
-
-
 function speakerInstruction(settings: Settings): string {
   if (settings.mic === 'phone' || settings.speakerFilter === 'all') return 'All captured voices are included.';
   if (settings.speakerFilter === 'classified') return 'Keep speech identified as the wearer or another speaker. Unclassified audio has been silenced. Do not reconstruct it.';

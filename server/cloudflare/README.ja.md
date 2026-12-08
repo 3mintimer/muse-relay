@@ -58,7 +58,7 @@ node server/cloudflare/build.mjs --outdir /path/to/hosting-project/dist
 | Variable・任意 | `PUBLIC_URL` | 自分の HTTPS URL。設定した場合は HTTPS であることを検証 |
 | Variable・任意 | `GADGET_IMAGES_ENABLED` | 検証済みの機器で画像入力を使う場合だけ `true` |
 | Variable・任意 | `MUSE_CHAT_CONTEXT` | [Muse VM の設定](../../docs/relay-setup.ja.md#gadget-chat-context)が済んだら `true` |
-| Secret・任意 | `WIDGET_READ_SHA256` | [自分専用のウィジェット](../../docs/widgets.ja.md#自分専用-private-ビルドで自動取得する)で使う読み取りキーのハッシュ |
+| Secret・任意 | `WIDGET_READ_SHA256` | 旧ウィジェットの読み取りキーのハッシュ。[ウィジェットの提供終了](../../docs/widgets.ja.md) |
 
 Origin は完全一致で照合します。Even iPhone のポートが起動ごとに変わる場合だけ、予約値 `http://127.0.0.1:*` を追加します。正規の `http://127.0.0.1` とその有効なポートに限定され、HTTPS・別ホスト・userinfo・パス・query・fragment は許可しません。応答の `Access-Control-Allow-Origin` は要求元の値をそのまま返します。一般の `*` は使えません。
 

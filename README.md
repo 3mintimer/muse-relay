@@ -6,6 +6,8 @@ Send a message from your phone or Even G2 and read Muse’s reply on your glasse
 
 [Get Muse Relay on Even Hub](https://hub.evenrealities.com/catalogue/com.threemintimer.muserelay) · [Set up Muse Relay](https://muse-relay-guide.spicy-cup-4319.chatgpt.site/#setup) · [Using a G2Muse Gist?](https://muse-relay-guide.spicy-cup-4319.chatgpt.site/#g2muse) · [Questions and feedback](docs/feedback.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md)
 
+Muse Relay 0.4.14 removes the Dashboard widget and G2 update alerts. Text and voice chat, images, and Spaces use the same relay settings. [Details for existing Beta users](docs/widgets.md)
+
 ## What you need
 
 | Connection or feature | Supplied by the user |

@@ -7,7 +7,7 @@ const HOUR = 3_600;
 const KINDS = new Set(['idea', 'problem', 'question']);
 const encoder = new TextEncoder();
 
-export class RequestError extends Error {
+class RequestError extends Error {
   constructor(status, code) { super(code); this.status = status; }
 }
 const fail = (status, code) => { throw new RequestError(status, code); };
@@ -16,7 +16,7 @@ function json(status, body, headers = {}) {
     'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...headers,
   } });
 }
-export async function readJson(request, limit = MAX_BODY) {
+async function readJson(request, limit = MAX_BODY) {
   if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') fail(415, 'json_required');
   if (Number(request.headers.get('content-length')) > limit) fail(413, 'too_large');
   if (!request.body) fail(400, 'invalid_json');
@@ -36,7 +36,7 @@ export async function readJson(request, limit = MAX_BODY) {
   try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); }
   catch { fail(400, 'invalid_json'); }
 }
-export async function dailyActor(request, secret, day) {
+async function dailyActor(request, secret, day) {
   // Only Cloudflare's edge-supplied address is considered; never trust X-Forwarded-For.
   // Missing edge metadata shares a conservative limit instead of bypassing it.
   const candidate = request.headers.get('cf-connecting-ip') || '';

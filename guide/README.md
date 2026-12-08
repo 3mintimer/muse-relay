@@ -120,7 +120,7 @@ The maintainer creates, syncs, and deploys the Site. This public source contains
 
 1. Copy this `guide/` into the registered Site's checkout. Preserve that checkout's `.openai/hosting.json`.
 2. Use a Worker manifest without `static`, and bind D1 as `DB`. Unused R2 is `null`.
-3. Set `FEEDBACK_RATE_SECRET` as a server-side Sites secret with a random value of at least 32 characters. The feedback form and Widget alert setup use separate rate limit buckets.
+3. Set `FEEDBACK_RATE_SECRET` as a server-side Sites secret with a random value of at least 32 characters.
 4. In the checkout, run `npm ci`, `npm test`, and `npm run build`, then deploy through the normal Sites workflow.
 
 The build first reads `.openai/hosting.json` in the working directory, then beside the build script. If neither exists, it uses `hosting.example.json` with `{d1:"DB",r2:null}`. Existing fields such as `project_id` are preserved. An example-only build has no Site ID and is not ready for production deployment.

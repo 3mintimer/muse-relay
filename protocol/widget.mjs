@@ -87,7 +87,7 @@ function wrap(value, width, limit) {
   return lines;
 }
 
-/** Order is defined by the bindings in public/widget/manifest.json. */
+/** Preserve the display slot order used by existing widget clients. */
 export function widgetDisplay(widget, images = true) {
   const title = widget?.title || 'Muse Relay';
   const art = Array(rows).fill('');

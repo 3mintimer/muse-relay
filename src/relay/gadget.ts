@@ -1,7 +1,6 @@
 import type { Attachment, Relay, RelayRequest, Settings, Snapshot, ChatDestination } from '../core/types';
 import { endpoint, httpsConnection } from '../core/config';
 import { combinedSignal, jsonResponse, parseAttachment, parseChatDestination, parseSnapshot } from './protocol';
-import { fetchWidget } from './widget';
 export class HttpsRelay implements Relay {
   private url: string;
   private headers: Record<string,string>;
@@ -17,10 +16,6 @@ export class HttpsRelay implements Relay {
       body:data===undefined?undefined:JSON.stringify(data),signal:combinedSignal(signal),redirect:'error',credentials:'omit'}));
   }
   async read(signal?: AbortSignal): Promise<Snapshot> { return parseSnapshot(await this.call('/v1/snapshot',undefined,signal)); }
-  widget(signal: AbortSignal) {
-    const { 'Content-Type': _, ...headers } = this.headers;
-    return fetchWidget(this.url + '/v1/widget', headers, signal);
-  }
   async send(request: RelayRequest, signal?: AbortSignal): Promise<void> { await this.call('/v1/requests',request,signal); }
   async setChatDestination(destination: ChatDestination, signal?: AbortSignal): Promise<ChatDestination> {
     const applied = parseChatDestination(await this.call('/v1/chat/destination', destination, signal, 'PUT'));

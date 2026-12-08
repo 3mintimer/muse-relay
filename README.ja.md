@@ -6,6 +6,8 @@
 
 [Even Hub で入手](https://hub.evenrealities.com/catalogue/com.threemintimer.muserelay) · [初回設定を始める](https://muse-relay-guide.spicy-cup-4319.chatgpt.site/ja/#setup) · [G2Muse の Gist を引き継ぐ](https://muse-relay-guide.spicy-cup-4319.chatgpt.site/ja/#g2muse) · [質問・フィードバック](docs/feedback.ja.md) · [プライバシー](PRIVACY.md) · [セキュリティ](SECURITY.md)
 
+Muse Relay 0.4.14 で、ダッシュボードウィジェットと G2 への更新通知の提供を終了しました。テキスト・音声チャット、画像、スペースにはこれまでの中継設定を使えます。[旧 Beta をお使いの方へ](docs/widgets.ja.md)
+
 ## 利用するもの
 
 | 方式・機能 | 利用者が用意するもの |

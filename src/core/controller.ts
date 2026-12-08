@@ -1,10 +1,10 @@
 import type { EvenAppBridge, EvenHubEvent } from '@evenrealities/even_hub_sdk';
 import { ImuReportPace, AudioInputSource, AudioSpeakerRole } from '@evenrealities/even_hub_sdk';
 import { getTextWidth } from '@evenrealities/pretext';
-import type { AppController, AppState, Attachment, Message, Relay, RelayRequest, Settings, Space, SpaceItem, SpaceControl, MuseProfile, WidgetNotificationStatus } from './types';
+import type { AppController, AppState, Attachment, Message, Relay, RelayRequest, Settings, Space, SpaceItem, SpaceControl, MuseProfile } from './types';
 import { motionKinds, type MotionKind } from './types';
 import { AvatarMotions, avatarDisplay } from './motions';
-import { connectionSignature, defaults, httpsConnection, validateSettings, widgetEndpoint } from './config';
+import { connectionSignature, defaults, httpsConnection, validateSettings } from './config';
 import { GistRelay } from '../relay/gist';
 import { HttpsRelay } from '../relay/gadget';
 import { Glasses, fitsReplyList, glassBodyRows, replyListContainer, type GlassTextStyle } from './glasses';
@@ -20,9 +20,6 @@ import { HeadRaise, headPitch } from './head-wake';
 import { ReplyPoll } from './reply-poll';
 import { matchesSpaceAction, sliderValue } from '../../protocol/space-controls.mjs';
 import { chatEntries, chatExchange, unreadMessageIds, chatText, displayableMuseReply, type SentChat } from './chat';
-import { directWidget, WidgetSync, widgetSource } from './widget';
-import { WidgetNotifications } from './widget-notifications';
-import { WIDGET_DISPLAY_KEY, WIDGET_KEY_PATTERN, WIDGET_READ_KEY } from '../../protocol/widget.mjs';
 
 const HEAD_END_GRACE_MS = 1000;
 const CHAT_RETRY_SECONDS = 15 * 60;
@@ -206,32 +203,6 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
   let persistenceReady=false,savingSettings=false,saveAfterSettings=false,settingsGeneration=0;
   const text=(ja:string,en:string)=>translate(state.settings.language,ja,en);
   const emit=()=>{syncDisplayTimers();for(const fn of listeners)fn();};
-  const widgetSync = new WidgetSync({
-    read: () => glasses.readStorage(WIDGET_DISPLAY_KEY),
-    write: value => glasses.writeStorage(WIDGET_DISPLAY_KEY, value),
-  }, status => { state.widgetStatus = status; emit(); });
-  const widgetNotifications = new WidgetNotifications(glasses);
-  let widgetNotificationRevision = 0;
-  function setNotificationStatus(status: WidgetNotificationStatus) {
-    state.widgetNotificationStatus = status;
-    emit();
-  }
-  async function updateWidgetNotifications<T>(action: () => Promise<T>, failure: string): Promise<T> {
-    if (!detectNativeHost()) throw new Error(text('Even アプリで Muse Relay を開いてください。', 'Open Muse Relay in the Even app.'));
-    try { return await action(); }
-    catch { throw new Error(failure); }
-  }
-  async function refreshWidgetNotificationStatus() {
-    if (!widgetNotifications.hasSetup || state.widgetNotificationStatus === 'checking') return;
-    const revision = ++widgetNotificationRevision;
-    setNotificationStatus('checking');
-    const status = await widgetNotifications.status().catch(() => 'unavailable' as const);
-    if (revision === widgetNotificationRevision) setNotificationStatus(status);
-  }
-  function configureWidget() {
-    if (directWidget || !nativeHost || state.persistence === 'loading') return;
-    widgetSync.configure(widgetSource(state.settings), !disposed && !document.hidden);
-  }
   const error=(e:unknown)=>{
     const code=e instanceof Error?e.message:'Error';
     const imageMessage=imageFailure(code);
@@ -543,13 +514,6 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
     }
     syncLocation();
     persistenceReady=result.writable;state.persistence=result.mode;state.settingsLoadFailed=result.failed;
-    if (nativeHost && !directWidget) {
-      await widgetNotifications.restore().catch(() => {});
-      if (generation !== settingsGeneration) return;
-      ++widgetNotificationRevision;
-      state.widgetNotificationStatus = widgetNotifications.hasSetup ? 'unchecked' : 'off';
-    }
-    configureWidget();
     raise.reset();fire(syncImu());
     document.documentElement.dataset.evenTheme=state.settings.theme;syncProfileAvatar();syncMotions();emit();armPoll(0);
   }
@@ -568,10 +532,6 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
     if(state.recording||voiceBusy||savingSettings||state.busy)throw new Error('Busy');
     if(!clear&&!persistenceReady&&!settings.configured)throw new Error('Settings read failed');
     const checked=validateSettings(settings,settings.configured);
-    if (checked.widgetSource === 'https') {
-      try { checked.widgetUrl = widgetEndpoint(checked.widgetUrl); }
-      catch { throw new Error(text('ウィジェットの HTTPS URL を確認してください。', 'Check the HTTPS widget URL.')); }
-    }
     const resetHistory = clear || connectionSignature(checked) !== connectionSignature(state.settings);
     const connectionChanged = resetHistory || checked.configured !== state.settings.configured;
     ++settingsGeneration;savingSettings=true;state.busy=true;clearTimeout(saveTimer);emit();
@@ -588,7 +548,6 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
       if(resetHistory){state.snapshot=saved.snapshot;state.readIds=saved.readIds;state.hiddenIds=saved.hiddenIds;state.selectedSpaceIds=saved.selectedSpaceIds;}
       if(connectionChanged){resetUsage();followingChat=undefined;replyPoll.clear();awaitingReplies.clear();autoHiddenReplies.clear();foregroundAbort.abort();foregroundAbort=new AbortController();readJob=undefined;configureRelay(checked);delete state.snapshot.profile;delete state.snapshot.motions;delete state.snapshot.capabilities;avatarFailedKey='';}
       persistenceReady=true;state.persistence=mode||'unavailable';state.settingsLoadFailed=false;state.error='';
-      configureWidget();
       state.notice=clear?(mode==='native'?text('接続情報を削除しました。','Connection details removed.')
         :nativeHost?text('端末の接続情報を削除しました。Even側の削除は未確認です。','Device connection details removed. Removal in Even is not confirmed.')
           :text('このブラウザーの接続情報を削除しました。','Connection details removed from this browser.')):savedNotice(state.persistence);
@@ -1455,7 +1414,7 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
     // 4 -> menu selection -> 5 is the OS contextual overlay, not app teardown.
     if(type===4){overlay={prompts:state.settings.savedPrompts,chat:displayedChatMenu};raise.reset();calibration?.cancel();contextualOpen=true;++renderSerial;glasses.invalidateRender();syncDisplayTimers();return;}
     if(type===5){overlay=undefined;contextualOpen=false;const action=pendingMenuAction;pendingMenuAction=undefined;syncDisplayTimers(true);if(active)fire(action?action():state.displaySleeping?restoreDisplay():render());return;}
-    if(type===6||type===7){active=false;disposed=true;configureWidget();resetUsage();locationCache.configure();calibration?.cancel();fire(syncImu());replyPoll.clear();awaitingReplies.clear();autoHiddenReplies.clear();contextualOpen=false;pendingMenuAction=undefined;++actionSerial;clearTimeout(poll);syncDisplayTimers();foregroundAbort.abort();fire(stopRecording(true));fire(save());glasses.disconnect();return;}
+    if(type===6||type===7){active=false;disposed=true;resetUsage();locationCache.configure();calibration?.cancel();fire(syncImu());replyPoll.clear();awaitingReplies.clear();autoHiddenReplies.clear();contextualOpen=false;pendingMenuAction=undefined;++actionSerial;clearTimeout(poll);syncDisplayTimers();foregroundAbort.abort();fire(stopRecording(true));fire(save());glasses.disconnect();return;}
     if(contextualOpen||!active)return;
     if([0,1,2,3,9,10].includes(type))syncDisplayTimers(true);
     if(state.displaySleeping){
@@ -1530,38 +1489,6 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
   }
   const api:AppController={state, get hasChatLocation(){return !!locationCache.current();},subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);},
     saveSettings:settings=>guarded(()=>persistSettings(settings)),
-    async syncWidget(){
-      if (!detectNativeHost()) throw new Error(text('Even アプリで Muse Relay を開いてください。', 'Open Muse Relay in the Even app.'));
-      configureWidget();
-      await widgetSync.sync();
-    },
-    async saveWidgetReadKey(key){
-      if (key && !WIDGET_KEY_PATTERN.test(key)) throw new Error(text('ウィジェットの読み取りキーを確認してください。', 'Check the widget read key.'));
-      if (!detectNativeHost()) throw new Error(text('Even アプリで Muse Relay を開いてください。', 'Open Muse Relay in the Even app.'));
-      try { await glasses.writeStorage(WIDGET_READ_KEY, key); }
-      catch { throw new Error(text('ウィジェットの設定を Even アプリに保存できませんでした。', 'Could not save widget settings in the Even app.')); }
-    },
-    async configureWidgetNotifications() {
-      ++widgetNotificationRevision;
-      try {
-        const paired = await updateWidgetNotifications(() => widgetNotifications.enable(resolveLocale(state.settings.language)),
-          text('更新通知を設定できませんでした。通信と通知設定を確認してください。', 'Could not set up widget alerts. Check the connection and notification settings.'));
-        setNotificationStatus(paired ? 'linked' : 'waiting');
-      } catch (error) {
-        setNotificationStatus(widgetNotifications.hasSetup ? 'unavailable' : 'off');
-        throw error;
-      }
-    },
-    refreshWidgetNotificationStatus,
-    widgetNotificationKey: () => widgetNotifications.key,
-    testWidgetNotification: () => updateWidgetNotifications(() => widgetNotifications.test(),
-      text('テスト通知を準備できませんでした。連携状態を確認してください。', 'Could not queue a test alert. Check the glasses link.')),
-    async disableWidgetNotifications() {
-      await updateWidgetNotifications(() => widgetNotifications.disable(),
-        text('通知の連携を解除できませんでした。通信を確認してください。', 'Could not disconnect alerts. Check the connection.'));
-      ++widgetNotificationRevision;
-      setNotificationStatus('off');
-    },
     reloadSettings:()=>guarded(loadSettings),
     async checkConnection(settings=state.settings){return guarded(async()=>makeRelay(validateSettings({...settings,voice:'muse'})).read());},
     async setChatDestination(destination){await guarded(async()=>{
@@ -1653,9 +1580,7 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
     restoreDisplay:()=>guarded(restoreDisplay),
     async clearCredentials(){await guarded(async()=>{
       await stopRecording(true);
-      if (directWidget && nativeHost) await api.saveWidgetReadKey('');
       await persistSettings({...defaults,theme:state.settings.theme,language:state.settings.language},true);
-      if (!directWidget && nativeHost && widgetNotifications.hasSetup) await api.disableWidgetNotifications();
     });},
   };
   async function startGlasses(){
@@ -1680,13 +1605,12 @@ export function createController(options:{bridgeFactory?:()=>Promise<EvenAppBrid
   })().catch(error);
   document.addEventListener('visibilitychange',()=>{
     if(disposed)return;
-    configureWidget();
     // The Even host keeps this WebView alive for the glasses while the phone is hidden.
     // Phone visibility is not the glasses page lifecycle (nor the contextual overlay).
     if(nativeHost){fire(save());if(!document.hidden){syncLocation(true);fire(render());}return;}
     if(document.hidden){active=false;contextualOpen=false;pendingMenuAction=undefined;++actionSerial;++renderSerial;glasses.invalidateRender();clearTimeout(poll);syncDisplayTimers();foregroundAbort.abort();fire(stopRecording(true));fire(save());}
     else{active=true;contextualOpen=false;foregroundAbort=new AbortController();if(feedback?.kind==='busy')feedback=undefined;fire(render());armPoll(0);}
   });
-  window.addEventListener('pagehide',()=>{active=false;disposed=true;configureWidget();resetUsage();locationCache.configure();calibration?.cancel();fire(syncImu());++renderSerial;glasses.invalidateRender();replyPoll.clear();awaitingReplies.clear();autoHiddenReplies.clear();++actionSerial;clearTimeout(poll);syncDisplayTimers();foregroundAbort.abort();fire(stopRecording(true));fire(save());});
+  window.addEventListener('pagehide',()=>{active=false;disposed=true;resetUsage();locationCache.configure();calibration?.cancel();fire(syncImu());++renderSerial;glasses.invalidateRender();replyPoll.clear();awaitingReplies.clear();autoHiddenReplies.clear();++actionSerial;clearTimeout(poll);syncDisplayTimers();foregroundAbort.abort();fire(stopRecording(true));fire(save());});
   return api;
 }

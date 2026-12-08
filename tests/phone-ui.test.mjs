@@ -150,109 +150,47 @@ test('phone applies the Muse chat destination after editing and scrolling', { ti
   assert.deepEqual(writes, [{ mode: 'side', session_id: 'work-chat-a' }, { mode: 'main' }]);
 });
 
-test('a separate widget feed saves through the phone settings and keeps its key scoped to the URL', { timeout: 45_000 }, async t => {
-  const { page, touch } = await openPhone(t, { messages: [], spaces: [] }, { language: 'ja', theme: 'dark' });
-  await page.setViewportSize({ width: 320, height: 640 });
-  const button = name => page.getByRole('button', { name, exact: true });
-  const group = page.locator('[data-group="widget"]');
-  await button('設定').tap();
-  await group.locator('summary').tap();
-  await group.getByRole('combobox', { name: '表示元' }).selectOption('https');
-  const url = group.getByRole('textbox', { name: 'ウィジェットの HTTPS URL' });
-  const key = group.locator('#setting-widgetToken');
-  await url.fill('https://widget.example.com/feed');
-  await key.fill('synthetic-widget-read-key');
-  await key.focus();
-  await page.evaluate(() => {
-    Object.defineProperty(visualViewport, 'height', { configurable: true, value: 330 });
-    visualViewport.dispatchEvent(new Event('resize'));
-  });
-  const sync = button('ウィジェットを同期');
-  const alerts = button('更新通知を設定');
-  const guide = group.getByRole('link', { name: 'ウィジェットの使い方' });
-  await swipeToControl(touch, guide);
-  await swipeToControl(touch, url);
-  await swipeToControl(touch, guide);
-  assert.ok(await sync.isDisabled());
-  const save = button('設定を保存');
-  assert.ok(await save.evaluate(control => {
-    const { left, top, width, height, bottom } = control.getBoundingClientRect();
-    return bottom <= visualViewport.height && control.contains(document.elementFromPoint(left + width / 2, top + height / 2));
-  }), 'the fixed save button must be reachable above the keyboard');
-  await save.tap();
-  await page.getByRole('status').filter({ hasText: 'このブラウザーに設定を保存しました。' }).waitFor();
-  await page.reload();
-  await button('設定').tap();
-  await group.locator('summary').tap();
-  assert.equal(await url.inputValue(), 'https://widget.example.com/feed');
-  assert.equal(await key.inputValue(), 'synthetic-widget-read-key');
-  const alertGroup = page.locator('[data-group="widget-alerts"]');
-  assert.ok(await alertGroup.locator('summary').getByText('未設定', { exact: true }).isVisible());
-  assert.equal(await alerts.isVisible(), false);
-  await alertGroup.locator('summary').tap();
-  const alertPoint = await swipeToControl(touch, alerts);
-  assert.ok(await alerts.isEnabled());
-  await page.touchscreen.tap(alertPoint.x, alertPoint.y);
-  await page.getByRole('alert').filter({ hasText: 'Even アプリで Muse Relay を開いてください。' }).waitFor();
-  await url.fill('https://widget.example.com/other');
-  await page.waitForFunction(() => document.querySelector('#setting-widgetToken')?.value === '');
-  assert.equal(await key.inputValue(), '');
-  assert.ok(await sync.isDisabled());
-});
-
-test('phone separates the glasses link, test alert, and Muse instructions for an existing setup', { timeout: 45_000 }, async t => {
-  const admin = 'a'.repeat(64), writer = 'b'.repeat(64);
-  const { page, touch } = await openPhone(t, undefined, { language: 'ja', theme: 'light', widgetSource: 'relay' }, {
-    'muse-relay-widget-notification-setup': JSON.stringify({ admin, writer }),
+test('legacy widget settings are discarded while the same chat connection still works', { timeout: 45_000 }, async t => {
+  const snapshot = {
+    messages: [{ id: 'old-reply', from: 'Muse', type: 'text', text: 'Existing reply', ts: 1724000000 }],
+    spaces: [],
+  };
+  const { page, touch } = await openPhone(t, snapshot, {
+    theme: 'light', widgetSource: 'https', widgetUrl: 'https://widget.example.com/feed', widgetToken: 'old-widget-test-key',
+  }, {
+    'muse-relay-widget-display': '{}',
+    'muse-relay-widget-notification-setup': JSON.stringify({ admin: 'a'.repeat(64), writer: 'b'.repeat(64) }),
     'muse-relay-widget-notification-binding': 'c'.repeat(64),
   });
-  const requests = [];
-  let paired = false;
-  await page.route('**/v1/widget', route => route.fulfill({ json: { layout: 'list', title: '朝のおすすめ', items: [{ text: '8:21の電車' }] } }));
-  await page.route('**/api/widget-notification**', route => {
-    const request = route.request();
-    const path = new URL(request.url()).pathname;
-    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST',
-      'access-control-allow-headers': 'Authorization, Content-Type' };
-    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
-    assert.equal(request.headers().authorization, 'Bearer ' + admin);
-    requests.push([request.method(), path]);
-    return route.fulfill({ headers, json: path.endsWith('/test') ? { queued: true } : { enabled: true, paired } });
+  const sent = [];
+  await page.route('**/v1/requests', async route => {
+    assert.equal(route.request().headers().authorization, 'Bearer test');
+    const request = route.request().postDataJSON();
+    sent.push([request.kind, request.text]);
+    snapshot.messages.push({ id: 'new-reply', from: 'Muse', type: 'text', text: 'New reply', ts: Date.now() / 1000, reply_to: request.id });
+    await route.fulfill({ json: {} });
   });
   await page.setViewportSize({ width: 320, height: 660 });
-  await page.evaluate(() => {
-    window.copiedAlertText = '';
-    Object.defineProperty(navigator, 'clipboard', { value: { async writeText(value) { window.copiedAlertText = value; } } });
-  });
   const button = name => page.getByRole('button', { name, exact: true });
-  const group = page.locator('[data-group="widget-alerts"]');
-  const summary = group.locator(':scope > summary');
-  const muse = group.locator('[data-group="widget-alert-muse"]');
-  await button('設定').tap();
-  await summary.tap();
-  await summary.getByText('連携待ち', { exact: true }).waitFor();
-  assert.equal(await button('テスト通知を送る').count(), 0);
-  paired = true;
-  await button('連携状態を確認').tap();
-  await summary.getByText('連携済み', { exact: true }).waitFor();
-  assert.equal(await button('通知用の鍵をコピー').isVisible(), false);
-  const testPoint = await swipeToControl(touch, button('テスト通知を送る'));
-  await page.touchscreen.tap(testPoint.x, testPoint.y);
-  await group.getByRole('status').filter({ hasText: 'テスト通知を予約しました' }).waitFor();
-  await muse.locator('summary').tap();
-  const copy = button('Museへの依頼文をコピー');
-  const copyPoint = await swipeToControl(touch, copy);
-  await page.touchscreen.tap(copyPoint.x, copyPoint.y);
-  await group.getByRole('status').filter({ hasText: 'Muse に貼り付けてください' }).waitFor();
-  const prompt = await page.evaluate(() => window.copiedAlertText);
-  assert.match(prompt, /updatedAt.+title.+description/);
-  assert.ok(!prompt.includes(writer));
-  assert.ok(!prompt.includes(admin));
-  assert.deepEqual(requests, [
-    ['GET', '/api/widget-notification'], ['GET', '/api/widget-notification'], ['POST', '/api/widget-notification/test'],
-  ]);
-  await page.setViewportSize({ width: 430, height: 810 });
-  assert.ok(await page.locator('.app-scroll').evaluate(el => el.scrollWidth === el.clientWidth));
+  await page.getByText('Existing reply', { exact: true }).waitFor();
+  await button('Settings').tap();
+  assert.equal(await page.locator('[data-group^="widget"]').count(), 0);
+  const appearance = page.locator('[data-group="display"] > summary');
+  await swipeToControl(touch, appearance);
+  await appearance.tap();
+  await page.getByLabel('Theme', { exact: true }).selectOption('dark');
+  await button('Save settings').tap();
+  await page.getByText('Settings saved in the Even app.', { exact: true }).waitFor();
+  const settings = await page.evaluate(() => JSON.parse(localStorage.getItem('muse-relay-state-v1')).settings);
+  assert.deepEqual([settings.relay, settings.relayUrl, settings.relayToken, settings.theme], ['gadget', new URL(page.url()).origin, 'test', 'dark']);
+  for (const key of ['widgetSource', 'widgetUrl', 'widgetToken']) assert.ok(!Object.hasOwn(settings, key));
+  await page.reload();
+  await page.getByText('Existing reply', { exact: true }).waitFor();
+  assert.equal(await page.locator('html').getAttribute('data-even-theme'), 'dark');
+  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Chat after update');
+  await button('Send').tap();
+  await page.getByText('New reply', { exact: true }).waitFor();
+  assert.deepEqual(sent, [['chat', 'Chat after update']]);
 });
 
 test('a dashboard request combines display formats, survives editing and sends only on user request', { timeout: 45_000 }, async t => {
@@ -767,8 +705,8 @@ test('the update notice can be read, copied and sent as a normal chat draft', { 
   await page.getByRole('heading', { name: `Muse Relay 0.4.1 から ${app.version} へ`, exact: true }).waitFor();
   assert.ok(request.startsWith(`現在 Muse Relay ${app.version} を使っています。一般公開版 0.4.1`));
   assert.match(request, /GET \/v1\/chat\/context/);
-  assert.match(request, /更新通知 API/);
-  assert.match(request, /docs\/widgets\.ja\.md/);
+  await page.getByText('ダッシュボードウィジェットとG2への更新通知の提供を終了しました。チャットとスペースは引き続き使えます。', { exact: true }).waitFor();
+  assert.doesNotMatch(request, /更新通知 API|docs\/widgets\.ja\.md/);
   const copy = button('依頼文をコピー');
   const pane = page.locator('.app-scroll');
   const bounds = await pane.boundingBox();
@@ -786,10 +724,10 @@ test('the update notice can be read, copied and sent as a normal chat draft', { 
   await add.tap();
   assert.equal(await draft.inputValue(), request);
   assert.deepEqual(sent, []);
-  await draft.fill(`${request}\nウィジェットの確認をお願いします。`);
+  await draft.fill(`${request}\n接続の確認をお願いします。`);
   await button('送信').tap();
   await page.getByText('設定を確認しました。', { exact: true }).waitFor();
-  assert.deepEqual(sent.map(({ kind, text }) => [kind, text]), [['chat', `${request}\nウィジェットの確認をお願いします。`]]);
+  assert.deepEqual(sent.map(({ kind, text }) => [kind, text]), [['chat', `${request}\n接続の確認をお願いします。`]]);
   await page.reload();
   await button('お知らせ').waitFor();
   assert.equal(await button('新着のお知らせ').count(), 0);

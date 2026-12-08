@@ -25,6 +25,7 @@ export const feedbackLimits = sqliteTable('feedback_limits', {
   expiresAt: integer('expires_at').notNull(),
 }, table => [index('feedback_limits_expiry').on(table.expiresAt)]);
 
+// Kept for existing deployments and their migration history.
 export const widgetNotifications = sqliteTable('widget_notifications', {
   binding: text('binding').primaryKey().notNull(),
   writer: text('writer').unique().notNull(),

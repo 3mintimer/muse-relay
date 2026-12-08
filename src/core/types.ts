@@ -38,9 +38,6 @@ export interface Settings {
   images: boolean;
   homeAvatar: 'animation' | 'still' | 'off';
   waitingAvatar: 'animation' | 'off';
-  widgetSource: 'off' | 'relay' | 'https';
-  widgetUrl: string;
-  widgetToken: string;
   configured: boolean;
 }
 export interface Attachment {
@@ -106,7 +103,6 @@ export interface Relay {
   send(request: RelayRequest, signal?: AbortSignal): Promise<void>;
   attachment(file: string, mime: string, signal?: AbortSignal): Promise<Attachment>;
 }
-export type WidgetNotificationStatus = 'off' | 'unchecked' | 'checking' | 'waiting' | 'linked' | 'expired' | 'unavailable';
 export interface AppState {
   persistence: 'loading' | 'native' | 'local' | 'unavailable';
   settingsLoadFailed: boolean;
@@ -121,8 +117,6 @@ export interface AppState {
   error: string;
   notice: string;
   lastSync?: number;
-  widgetStatus?: { status: 'syncing' | 'ready' | 'empty' | 'error' | 'storage-error'; title?: string };
-  widgetNotificationStatus?: WidgetNotificationStatus;
   readIds: string[];
   hiddenIds: string[];
   selectedSpaceIds: string[];
@@ -137,13 +131,6 @@ export interface AppController {
   state: AppState;
   subscribe(listener: () => void): () => void;
   saveSettings(settings: Settings): Promise<void>;
-  syncWidget(): Promise<void>;
-  saveWidgetReadKey(key: string): Promise<void>;
-  configureWidgetNotifications(): Promise<void>;
-  refreshWidgetNotificationStatus(): Promise<void>;
-  widgetNotificationKey(): string;
-  testWidgetNotification(): Promise<boolean>;
-  disableWidgetNotifications(): Promise<void>;
   importMotion(kind:MotionKind, files:File[]):Promise<void>;
   useRelayMotion(kind:MotionKind):void;
   reloadSettings(): Promise<void>;

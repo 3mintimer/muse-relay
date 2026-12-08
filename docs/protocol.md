@@ -8,7 +8,7 @@ Preserve this app input/output contract and you can change relay internals or ho
 
 Run chat and image processing in the Muse VM by default. Generate or read the image there and publish it directly to the connection used by the app. Keep its writer credential in the VM. A separate relay is optional when the VM can serve the app’s HTTPS protocol.
 
-[Setup tutorial and instructions for Muse](relay-setup.md) · [Dashboard widget publishing contract](widgets.md)
+[Setup tutorial and instructions for Muse](relay-setup.md)
 
 ## Connection methods
 

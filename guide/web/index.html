@@ -77,11 +77,12 @@
         <label class="route-card"><input type="radio" name="route" value="linux"><span class="route-content"><strong data-i18n="Relay through a Linux computer">Relay through a Linux computer</strong><span data-i18n="Muse Gadget SDK · Separate adapter">Muse Gadget SDK · Separate adapter</span></span></label>
         <label class="route-card"><input type="radio" name="route" value="custom"><span class="route-content"><strong data-i18n="Custom relay server">Custom relay server</strong><span data-i18n="Choose how your server connects to Muse">Choose how your server connects to Muse</span></span></label>
       </fieldset>
-      <div class="actions setup-actions"><a class="button primary" href="#relay" data-prompt-link="connection" data-i18n="Ask Muse to set it up">Ask Muse to set it up</a><a class="text-link" href="#g2muse" data-gist-only data-prompt-link="reuse" data-i18n="Reuse my G2Muse Gist →">Reuse my G2Muse Gist →</a><a class="text-link" href="#space-examples" data-i18n="Space examples">Space examples</a><a class="text-link" href="#widget" data-i18n="Dashboard widget">Dashboard widget</a></div>
+      <div class="actions setup-actions"><a class="button primary" href="#relay" data-prompt-link="connection" data-i18n="Ask Muse to set it up">Ask Muse to set it up</a><a class="text-link" href="#g2muse" data-gist-only data-prompt-link="reuse" data-i18n="Reuse my G2Muse Gist →">Reuse my G2Muse Gist →</a><a class="text-link" href="#space-examples" data-i18n="Space examples">Space examples</a></div>
       <details class="disclosure" id="update" open>
         <summary data-i18n="Update Muse Relay and Atom firmware">Update Muse Relay and Atom firmware</summary>
         <div class="details-body">
-          <p data-i18n="In Muse Relay 0.4.13 Beta, open Updates on the phone. Add the request to your chat draft or copy it into your usual Muse chat. Muse can check your current setup and apply the changes it needs.">In Muse Relay 0.4.13 Beta, open Updates on the phone. Add the request to your chat draft or copy it into your usual Muse chat. Muse can check your current setup and apply the changes it needs.</p>
+          <p data-i18n="In Muse Relay 0.4.14 Beta, open Updates on the phone. Add the request to your chat draft or copy it into your usual Muse chat. Muse can check your current setup and apply the changes it needs.">In Muse Relay 0.4.14 Beta, open Updates on the phone. Add the request to your chat draft or copy it into your usual Muse chat. Muse can check your current setup and apply the changes it needs.</p>
+          <p data-i18n="Muse Relay 0.4.14 removes the Dashboard widget and G2 update alerts. You can keep using your existing chat connection.">Muse Relay 0.4.14 removes the Dashboard widget and G2 update alerts. You can keep using your existing chat connection.</p>
           <p data-i18n="Firmware 0.1.9 adds Muse chat destination switching when used with a compatible Gadget relay. Choose the ZIP for your exact board and follow the settings-preserving update instructions for an existing installation.">Firmware 0.1.9 adds Muse chat destination switching when used with a compatible Gadget relay. Choose the ZIP for your exact board and follow the settings-preserving update instructions for an existing installation.</p>
           <div class="actions">
             <a class="text-link" href="https://github.com/3mintimer/muse-relay/releases/download/firmware-v0.1.9/muse-relay-atoms3-0.1.9.zip">AtomS3 (C123) 0.1.9 ZIP</a>
@@ -229,20 +230,6 @@
         </div>
       </div>
       <div class="actions"><a class="button secondary" href="#relay" data-prompt-link="space" data-i18n="Create a Space request">Create a Space request</a><a class="text-link" href="https://github.com/3mintimer/muse-relay/blob/main/docs/spaces.md" target="_blank" rel="noopener" data-i18n="Controls and format ↗">Controls and format ↗</a></div>
-    </section>
-
-    <section id="widget" class="section">
-      <div class="section-heading"><h2 data-i18n="Dashboard widget">Dashboard widget</h2></div>
-      <p data-i18n="With Muse Relay 0.4.13 Beta and Even Realities App 2.5.0 or later, Muse can publish a list, a list with thumbnails, text followed by an image, or an image followed by text.">With Muse Relay 0.4.13 Beta and Even Realities App 2.5.0 or later, Muse can publish a list, a list with thumbnails, text followed by an image, or an image followed by text.</p>
-      <ol>
-        <li data-i18n="Choose your relay method above, then copy the widget request into Muse. Tell Muse what to publish and when to update it.">Choose your relay method above, then copy the widget request into Muse. Tell Muse what to publish and when to update it.</li>
-        <li data-i18n="In Muse Relay, open Settings → Dashboard widget. Choose the same source as chat or enter a separate HTTPS URL. Save, then sync the widget. Enable images under Voice &amp; images for picture layouts.">In Muse Relay, open Settings → Dashboard widget. Choose the same source as chat or enter a separate HTTPS URL. Save, then sync the widget. Enable images under Voice &amp; images for picture layouts.</li>
-        <li data-i18n="In the Even app, add Muse Relay to the G2 Dashboard and check both Card and Expanded views.">In the Even app, add Muse Relay to the G2 Dashboard and check both Card and Expanded views.</li>
-      </ol>
-      <p class="small muted" data-i18n="In Muse Relay, go to Settings → G2 update alerts to link your glasses and ask Muse when to notify you and what to say. Open Muse Relay after an alert to sync. A personal Private build can refresh the Dashboard with Muse Relay closed.">In Muse Relay, go to Settings → G2 update alerts to link your glasses and ask Muse when to notify you and what to say. Open Muse Relay after an alert to sync. A personal Private build can refresh the Dashboard with Muse Relay closed.</p>
-      <div class="actions"><button type="button" class="button secondary" id="copy-widget" disabled data-i18n="Copy widget request for Muse">Copy widget request for Muse</button><a class="text-link" href="https://github.com/3mintimer/muse-relay/blob/beta/docs/widgets.md" data-i18n="Widget setup and publishing contract">Widget setup and publishing contract</a></div>
-      <p id="widget-status" class="small" role="status"></p>
-      <details class="disclosure prompt-full"><summary data-i18n="Read the full request">Read the full request</summary><div class="details-body"><label class="sr-only" for="widget-output" data-i18n="Instructions to copy">Instructions to copy</label><textarea id="widget-output" rows="5" readonly spellcheck="false"></textarea></div></details>
     </section>
 
     <section id="feedback" class="section">

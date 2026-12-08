@@ -108,7 +108,7 @@ Sitesの作成・同期・配備は保守担当者が行います。この公開
 
 1. 登録済みSiteのcheckoutへ、この `guide/` の内容を置きます。checkoutの `.openai/hosting.json` は維持します。
 2. manifestはWorker形式（`static` を指定しない）とし、D1 bindingを `DB` にします。未使用のR2は `null` です。
-3. ランダムな32文字以上の `FEEDBACK_RATE_SECRET` をSitesのサーバー側secretに設定します。フィードバック受付とウィジェット更新通知の登録は別々の回数上限を使います。
+3. ランダムな32文字以上の `FEEDBACK_RATE_SECRET` をSitesのサーバー側secretに設定します。
 4. checkout内で `npm ci` → `npm test` → `npm run build`。成果物をSitesの通常手順で配備します。
 
 ビルドは実行ディレクトリの `.openai/hosting.json` を優先し、次にビルドスクリプトと同じディレクトリのmanifestを探します。どちらもなければ `hosting.example.json` の `{d1:"DB",r2:null}` を使います。既存の `project_id` などのフィールドは保持します。例だけの成果物にはSite IDがないため、そのまま本番配備しません。
